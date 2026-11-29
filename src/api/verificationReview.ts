@@ -1,5 +1,5 @@
 // src/api/verificationReview.ts
-// Candidate verification approval: list, approve, reject, and the admin file stream.
+// Candidate verification approval: list, approve, reject, move to pending, and the admin file stream.
 import { createApiClient } from "./apiClient";
 import { API_BASE_ADMIN } from "./admin";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
@@ -87,6 +87,14 @@ export const verificationReviewApi = {
     const res = await client.post(
       `/${encodeURIComponent(candidateId)}/${encodeURIComponent(type)}/reject`,
       trimmed ? { reason: trimmed } : {}
+    );
+    return pickRow(res.data.data);
+  },
+
+  /** Moves a rejected document back to pending (review fields cleared). */
+  async reopen(candidateId: string, type: string): Promise<VerificationReviewRow> {
+    const res = await client.post(
+      `/${encodeURIComponent(candidateId)}/${encodeURIComponent(type)}/reopen`
     );
     return pickRow(res.data.data);
   },

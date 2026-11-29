@@ -75,7 +75,7 @@ const App: React.FC = () => {
         <AuthProvider>
           <AuthDebug>
             <ImprovedAuthProvider>
-              <div className="overflow-x-hidden w-full min-h-screen">
+              <div className="overflow-x-clip w-full min-h-screen">
                 {/* Single toast system (Sonner) */}
                 <Sonner />
                 {/* Environment debug info (shows in dev or when ?debug=true) */}

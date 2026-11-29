@@ -25,7 +25,7 @@ export const ScrapingStatusBanner: React.FC<ScrapingStatusBannerProps> = ({
   return (
     <div
       className={cn(
-        "sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
+        "sticky top-16 z-20 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
         isFailed || isCancelled
           ? "border-destructive/50 bg-destructive/10"
           : isCompleted

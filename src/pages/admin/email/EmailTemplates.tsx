@@ -528,7 +528,7 @@ const EmailTemplatesPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <Label className="text-sm font-semibold">Preview</Label>
                   </div>
-                  <div className="border rounded-lg bg-background overflow-hidden sticky top-4">
+                  <div className="border rounded-lg bg-background overflow-hidden sticky top-20">
                     {emailPreview ? (
                       <>
                         <div className="p-3 border-b bg-muted">

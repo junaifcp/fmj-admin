@@ -110,8 +110,6 @@ export interface LeadOptionsCatalog {
   genders: ValueLabel[];
   educationLevels: ValueLabel[];
   leadStatuses: ValueLabel[];
-  industries: string[];
-  languages: string[];
 }
 
 export type OptionSearchField = "skills" | "jobTitles" | "streams";
@@ -128,10 +126,8 @@ export type LeadSort = "lastActive" | "signup" | "experience" | "name";
 // Query param names, same as the list API.
 export const LEAD_LIST_ARRAY_KEYS = [
   "dreamJobTitles",
-  "industries",
   "skillsHave",
   "skillsNotHave",
-  "languages",
   "educationLevels",
   "fieldOfStudyIds",
   "workStatuses",

@@ -13,7 +13,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
-import { CheckCircle2, Download, Eye, Loader2, ShieldCheck, UserRound, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  Eye,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  UserRound,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,6 +68,8 @@ import type {
 
 const PAGE_SIZE = 20;
 const CONFIRM_TEXT = "Approve this document? This candidate will show as verified.";
+const CONFIRM_REJECTED_TEXT =
+  "Approve this rejected document? The rejection reason is removed and this candidate will show as verified.";
 
 const REJECT_PRESETS = [
   "Photo is blurry or unreadable",
@@ -425,7 +436,9 @@ const IdDocumentsSection: React.FC = () => {
   const [rejecting, setRejecting] = useState<VerificationReviewRow | null>(null);
   const [reason, setReason] = useState("");
   const [rejectingKey, setRejectingKey] = useState<string | null>(null);
-  const busy = approvingKey !== null || rejectingKey !== null;
+  const [reopening, setReopening] = useState<VerificationReviewRow | null>(null);
+  const [reopeningKey, setReopeningKey] = useState<string | null>(null);
+  const busy = approvingKey !== null || rejectingKey !== null || reopeningKey !== null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -466,9 +479,12 @@ const IdDocumentsSection: React.FC = () => {
     [params, setParams]
   );
 
-  /** After approve or reject: off the Pending list (no reload), or updated in place on the others. */
+  /**
+   * After approve, reject or move to pending: off a tab it no longer belongs on (no reload),
+   * or updated in place (All, or a tab it still belongs on).
+   */
   const applyReviewed = (key: string, updated: VerificationReviewRow) => {
-    if (filter === "pending") {
+    if (filter !== "all" && updated.status !== filter) {
       const remaining = rows.filter((r) => rowKey(r) !== key);
       setRows(remaining);
       setTotal((t) => Math.max(0, t - 1));
@@ -496,6 +512,24 @@ const IdDocumentsSection: React.FC = () => {
       setConfirming(null);
     } finally {
       setApprovingKey(null);
+    }
+  };
+
+  const reopen = async () => {
+    const row = reopening;
+    if (!row || busy) return;
+    const key = rowKey(row);
+    setReopeningKey(key);
+    try {
+      const updated = await verificationReviewApi.reopen(row.candidateId, row.type);
+      toast.success("Document moved to pending.");
+      applyReviewed(key, updated);
+      setReopening(null);
+    } catch (e) {
+      toast.error((e as Error).message || "Could not move this document to pending.");
+      setReopening(null);
+    } finally {
+      setReopeningKey(null);
     }
   };
 
@@ -531,7 +565,8 @@ const IdDocumentsSection: React.FC = () => {
         <h1 className="text-2xl font-bold">Verification</h1>
         <p className="text-sm text-muted-foreground">
           Identity documents candidates submitted. Approving one shows the candidate as verified;
-          rejecting one asks the candidate to upload it again.
+          rejecting one asks the candidate to upload it again. A rejected document can still be
+          approved, or moved back to pending.
         </p>
       </div>
 
@@ -597,6 +632,8 @@ const IdDocumentsSection: React.FC = () => {
                 rows.map((row) => {
                   const key = rowKey(row);
                   const reviewable = row.status === "pending" && row.source !== "digilocker";
+                  // 2026-11-29: a rejection can be overturned or sent back to the queue.
+                  const rejected = row.status === "rejected";
                   return (
                     <TableRow key={key}>
                       <TableCell className="min-w-[200px]">
@@ -672,8 +709,40 @@ const IdDocumentsSection: React.FC = () => {
                                 Reject
                               </Button>
                             </>
+                          ) : rejected ? (
+                            <>
+                              <Button
+                                size="sm"
+                                className="w-[6.5rem]"
+                                disabled={busy}
+                                onClick={() => setConfirming(row)}
+                                aria-label={`Approve ${row.typeLabel} of ${row.name || "candidate"}`}
+                              >
+                                {approvingKey === key ? (
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                                )}
+                                Approve
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-[6rem]"
+                                disabled={busy}
+                                onClick={() => setReopening(row)}
+                                aria-label={`Move ${row.typeLabel} of ${row.name || "candidate"} to pending`}
+                              >
+                                {reopeningKey === key ? (
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="mr-1.5 h-4 w-4" />
+                                )}
+                                Pending
+                              </Button>
+                            </>
                           ) : (
-                            // Reviewed and DigiLocker rows have no actions; keep View lined up.
+                            // Approved and DigiLocker rows have no actions; keep View lined up.
                             <span aria-hidden className="w-[13rem]" />
                           )}
                         </div>
@@ -740,7 +809,9 @@ const IdDocumentsSection: React.FC = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Approve document</AlertDialogTitle>
-            <AlertDialogDescription>{CONFIRM_TEXT}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {confirming?.status === "rejected" ? CONFIRM_REJECTED_TEXT : CONFIRM_TEXT}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
@@ -754,6 +825,40 @@ const IdDocumentsSection: React.FC = () => {
             >
               {approvingKey !== null && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Approve
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={reopening !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setReopening(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Move {reopening?.typeLabel ?? "document"}
+              {reopening?.name ? ` · ${reopening.name}` : ""} to pending
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              The rejection reason is removed and the document goes back to the Pending queue,
+              where it can be approved or rejected again. The candidate sees it as under review.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(e) => {
+                // Keep the dialog open until the request finishes.
+                e.preventDefault();
+                void reopen();
+              }}
+            >
+              {reopeningKey !== null && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Move to pending
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -227,7 +227,7 @@ export const BulkTagBar: React.FC<{
 
   return (
     <>
-      <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-background/95 p-2 shadow-sm backdrop-blur">
+      <div className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-background/95 p-2 shadow-sm backdrop-blur">
         <span className="px-1 text-sm font-medium">{n} selected</span>
         {menu("add", "Add tag")}
         {menu("remove", "Remove tag")}
