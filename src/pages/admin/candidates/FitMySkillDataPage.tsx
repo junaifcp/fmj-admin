@@ -14,8 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -143,19 +145,18 @@ function writeRadius(next: URLSearchParams, prefix: RadiusPrefix, place: Locatio
   else next.delete(placeKey);
 }
 
-// Old country/city checkbox params. Apply and Clear all drop them so a stale link cannot filter.
-const RETIRED_LOCATION_KEYS = ["dreamJobLocations", "currentLocations"];
+// Retired filter params (old country/city checkboxes; Industries and Languages, removed
+// 2026-11-29). Apply and Clear all drop them so a stale link cannot filter.
+const RETIRED_FILTER_KEYS = ["dreamJobLocations", "currentLocations", "industries", "languages"];
 
 interface Draft {
   dreamJobTitles: SearchOption[];
-  industries: string[];
   salaryMin: string;
   salaryMax: string;
   skillsHave: SearchOption[];
   skillsHaveMode: "any" | "all";
   skillsHaveExpand: boolean;
   skillsNotHave: SearchOption[];
-  languages: string[];
   educationLevels: string[];
   fieldOfStudyIds: SearchOption[];
   passingYearFrom: string;
@@ -493,8 +494,6 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
 
-  const plain = (list: string[] = []) => list.map((v) => ({ value: v, label: v }));
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
@@ -525,14 +524,6 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
             onPlace={(loc) => set("dreamJobRadiusPlace", loc)}
             onKm={(v) => set("dreamJobRadiusKm", v)}
           />
-          <Field label="Industries">
-            <CheckboxList
-              idPrefix={`${idPrefix}-ind`}
-              options={plain(catalog?.industries)}
-              selected={draft.industries}
-              onChange={(v) => set("industries", v)}
-            />
-          </Field>
           <RangeInputs
             minLabel="Salary min (₹)"
             maxLabel="Salary max (₹)"
@@ -581,14 +572,6 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
               selected={draft.skillsNotHave}
               onChange={(v) => set("skillsNotHave", v)}
               onSeen={onSeen}
-            />
-          </Field>
-          <Field label="Languages">
-            <CheckboxList
-              idPrefix={`${idPrefix}-lang`}
-              options={plain(catalog?.languages)}
-              selected={draft.languages}
-              onChange={(v) => set("languages", v)}
             />
           </Field>
         </FilterGroup>
@@ -785,6 +768,90 @@ const pageWindow = (page: number, totalPages: number): (number | "…")[] => {
   return out;
 };
 
+const VISIBLE_SKILLS = 2;
+
+/**
+ * Table cell: first two skills, then a "+N more" pill. Mouse users get the
+ * rest on hover; touch users tap the pill. Clicks are stopped so the row's
+ * onClick (open the drawer) does not fire — the popup is portalled, but React
+ * still bubbles its events through the row.
+ */
+const SkillsCell: React.FC<{ skills: string[] }> = ({ skills }) => {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const lastPointer = useRef<string>("");
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  const hoverOpen = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const hoverClose = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 150);
+  };
+
+  const shown = skills.slice(0, VISIBLE_SKILLS);
+  const rest = skills.slice(VISIBLE_SKILLS);
+
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {shown.map((s) => (
+        <Badge key={s} variant="secondary" className="font-normal">
+          {s}
+        </Badge>
+      ))}
+      {rest.length > 0 && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            type="button"
+            aria-label={`Show ${rest.length} more skills`}
+            className={cn(
+              badgeVariants({ variant: "outline" }),
+              "cursor-pointer whitespace-nowrap font-medium hover:bg-muted",
+            )}
+            onPointerDown={(e) => {
+              lastPointer.current = e.pointerType;
+            }}
+            onPointerEnter={hoverOpen}
+            onPointerLeave={hoverClose}
+            onClick={(e) => {
+              e.stopPropagation();
+              // Take over Radix's own toggle: a mouse click after hover keeps
+              // it open; a tap (or keyboard) toggles.
+              e.preventDefault();
+              if (lastPointer.current === "mouse") setOpen(true);
+              else setOpen((o) => !o);
+              lastPointer.current = "";
+            }}
+          >
+            +{rest.length} more
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="w-auto max-w-xs p-2"
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onPointerEnter={hoverOpen}
+            onPointerLeave={hoverClose}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap gap-1">
+              {rest.map((s) => (
+                <Badge key={s} variant="secondary" className="font-normal">
+                  {s}
+                </Badge>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+};
+
 const LeadTableRow: React.FC<{
   row: LeadRow;
   selected: boolean;
@@ -836,17 +903,7 @@ const LeadTableRow: React.FC<{
         )}
       </TableCell>
       <TableCell className="min-w-[180px]">
-        {row.skills?.length ? (
-          <div className="flex flex-wrap gap-1">
-            {row.skills.map((s) => (
-              <Badge key={s} variant="secondary" className="font-normal">
-                {s}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          "—"
-        )}
+        {row.skills?.length ? <SkillsCell skills={row.skills} /> : "—"}
       </TableCell>
       <TableCell className="min-w-[140px]">{education || "—"}</TableCell>
       <TableCell>{row.experienceYears == null ? "—" : `${row.experienceYears} yrs`}</TableCell>
@@ -1171,14 +1228,12 @@ const FitMySkillDataPage: React.FC = () => {
         : "";
       return {
         dreamJobTitles: ids("dreamJobTitles"),
-        industries: splitList(p.get("industries")),
         salaryMin: p.get("salaryMin") ?? "",
         salaryMax: p.get("salaryMax") ?? "",
         skillsHave: ids("skillsHave"),
         skillsHaveMode: p.get("skillsHaveMode") === "all" ? "all" : "any",
         skillsHaveExpand: p.get("skillsHaveExpand") === "true",
         skillsNotHave: ids("skillsNotHave"),
-        languages: splitList(p.get("languages")),
         educationLevels: splitList(p.get("educationLevels")),
         fieldOfStudyIds: ids("fieldOfStudyIds"),
         passingYearFrom: p.get("passingYearFrom") ?? "",
@@ -1239,7 +1294,6 @@ const FitMySkillDataPage: React.FC = () => {
     update((next) => {
       const ids = (xs: SearchOption[]) => xs.map((x) => x.id).join(",");
       setOrDelete(next, "dreamJobTitles", ids(draft.dreamJobTitles));
-      setOrDelete(next, "industries", draft.industries.join(","));
       setOrDelete(next, "salaryMin", draft.salaryMin);
       setOrDelete(next, "salaryMax", draft.salaryMax);
       setOrDelete(next, "skillsHave", ids(draft.skillsHave));
@@ -1255,7 +1309,6 @@ const FitMySkillDataPage: React.FC = () => {
         next.delete("skillsHaveExpand");
       }
       setOrDelete(next, "skillsNotHave", ids(draft.skillsNotHave));
-      setOrDelete(next, "languages", draft.languages.join(","));
       setOrDelete(next, "educationLevels", draft.educationLevels.join(","));
       setOrDelete(next, "fieldOfStudyIds", ids(draft.fieldOfStudyIds));
       setOrDelete(next, "passingYearFrom", draft.passingYearFrom);
@@ -1276,7 +1329,7 @@ const FitMySkillDataPage: React.FC = () => {
       setOrDelete(next, "signupFrom", draft.signupFrom);
       setOrDelete(next, "signupTo", draft.signupTo);
       setOrDelete(next, "leadStatuses", draft.leadStatuses.join(","));
-      RETIRED_LOCATION_KEYS.forEach((k) => next.delete(k));
+      RETIRED_FILTER_KEYS.forEach((k) => next.delete(k));
     });
     setSheetOpen(false);
   };
@@ -1285,7 +1338,7 @@ const FitMySkillDataPage: React.FC = () => {
   const clearAll = () => {
     update((next) => {
       LEAD_FILTER_KEYS.forEach((k) => next.delete(k));
-      RETIRED_LOCATION_KEYS.forEach((k) => next.delete(k));
+      RETIRED_FILTER_KEYS.forEach((k) => next.delete(k));
     });
     setSheetOpen(false);
   };
@@ -1448,7 +1501,6 @@ const FitMySkillDataPage: React.FC = () => {
       );
     };
     listChips("dreamJobTitles", "Dream job");
-    listChips("industries", "Industry");
     listChips("skillsHave", params.get("skillsHaveMode") === "all" ? "Has all" : "Has");
     if (params.get("skillsHave") && params.get("skillsHaveExpand") === "true") {
       out.push({
@@ -1459,7 +1511,6 @@ const FitMySkillDataPage: React.FC = () => {
     }
     listChips("skillsNotHave", "Lacks");
     listChips("currentOccupations", "Current job");
-    listChips("languages", "Language");
     listChips("educationLevels", "Education");
     listChips("fieldOfStudyIds", "Stream");
     listChips("workStatuses", "Status");
@@ -1594,7 +1645,7 @@ const FitMySkillDataPage: React.FC = () => {
       const next = new URLSearchParams(prev);
       const keys = [...LEAD_FILTER_KEYS, "sort"];
       keys.forEach((k) => next.delete(k));
-      RETIRED_LOCATION_KEYS.forEach((k) => next.delete(k));
+      RETIRED_FILTER_KEYS.forEach((k) => next.delete(k));
       for (const [k, v] of Object.entries(sf.filters)) {
         if (!keys.includes(k)) continue;
         const value = Array.isArray(v) ? v.join(",") : String(v);
@@ -1733,7 +1784,7 @@ const FitMySkillDataPage: React.FC = () => {
     <div className="flex gap-6">
       {/* Desktop filter column */}
       <aside className="hidden w-80 shrink-0 lg:block">
-        <Card className="sticky top-4 h-[calc(100vh-6rem)] overflow-hidden">
+        <Card className="sticky top-20 h-[calc(100vh-6rem)] overflow-hidden">
           <FilterPanel idPrefix="d" {...panelProps} />
         </Card>
       </aside>
