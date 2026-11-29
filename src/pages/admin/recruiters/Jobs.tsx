@@ -2,11 +2,12 @@
 // Recruiter admin 7.2: every job on FitMyJob, with a moderation queue.
 // All filters live in the URL so other pages can link here pre-filtered
 // (e.g. ?tab=all&posterStatus=failed&status=active, ?recruiterId=...).
+// Admin job pipeline 3.1: a row opens the job's page; the old side panel is gone and
+// ?open=<jobId> links redirect to the page.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { adminJobsApi } from "@/api/adminJobs";
 import type {
-  AdminJobDetail,
   AdminJobFilters,
   AdminJobRow,
   AdminJobsResult,
@@ -20,7 +21,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,13 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -54,8 +47,9 @@ import {
   JobActionsMenu,
   ModerationBadge,
 } from "@/components/admin/recruiters/JobModeration";
-import { fmtDate, fmtDateTime, personName } from "@/components/admin/recruiters/recruiterFormat";
-import OwnerLink from "@/components/admin/hiring/OwnerLink";
+import { fmtDate } from "@/components/admin/recruiters/recruiterFormat";
+import { PersonLink } from "@/components/admin/jobPipeline/JobDetailsPanel";
+import { jobDetailPath } from "@/routes/paths";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BulkTagBar, JobTagBadges } from "@/components/admin/recruiters/JobTags";
 import { useJobTagOptions } from "@/components/admin/recruiters/jobTagOptions";
@@ -68,8 +62,6 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 const PAGE_SIZE = 20;
 const ALL = "all";
-/** The drawer lists every tag (a job has at most 10). */
-const MAX_DRAWER_TAGS = 10;
 
 /** URL keys that are plain filters (sent to the API as-is). */
 const FILTER_KEYS = [
@@ -104,31 +96,6 @@ const SELECTS: { key: (typeof FILTER_KEYS)[number]; label: string; options: [str
   { key: "posterStatus", label: "Poster", options: [["ready", "Poster ready"], ["pending", "Poster pending"], ["failed", "Poster failed"]] },
 ];
 
-const ACTION_LABELS: Record<string, string> = {
-  "job.flag": "Flagged",
-  "job.unflag": "Unflagged",
-  "job.remove": "Removed",
-  "job.restore": "Restored",
-  "job.close": "Closed",
-  "job.poster_regenerate": "Poster regenerated",
-  "job.tags_set": "Tags edited",
-  "job.tags_bulk": "Tags changed in bulk",
-};
-
-const stripHtml = (html?: string) =>
-  (html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-const money = (n?: number) => (n != null ? n.toLocaleString() : "");
-
-const PersonLink: React.FC<{ p: { _id: string; email: string; name?: string; role?: string } | null }> = ({ p }) => {
-  if (!p) return <span className="text-muted-foreground">—</span>;
-  const label = p.name || p.email;
-  return (
-    <OwnerLink id={p._id} role={p.role}>
-      {label}
-    </OwnerLink>
-  );
-};
-
 const JobsPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
@@ -139,18 +106,9 @@ const JobsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  // ?open=<jobId> opens the drawer (links from Applications and the Activity Log).
-  const [openId, setOpenIdState] = useState<string | null>(params.get("open"));
-  const setOpenId = (id: string | null) => {
-    setOpenIdState(id);
-    if (!id && params.get("open")) {
-      const next = new URLSearchParams(params);
-      next.delete("open");
-      setParams(next, { replace: true });
-    }
-  };
-  const [detail, setDetail] = useState<AdminJobDetail | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // Admin job pipeline 3.1: old ?open=<jobId> links land on the job's page.
+  const openParam = params.get("open");
   // Job tags 2.2: the job tags (filter, bulk menus) and the selected rows on this page.
   const { tags: jobTags } = useJobTagOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -213,27 +171,8 @@ const JobsPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filters, reloadKey]);
 
-  const loadDetail = useCallback((id: string, signal?: AbortSignal) => {
-    setDetailError(null);
-    return adminJobsApi
-      .get(id, { signal })
-      .then(setDetail)
-      .catch((e) => {
-        if (!signal?.aborted) setDetailError(e instanceof Error ? e.message : "Failed to load");
-      });
-  }, []);
-
-  useEffect(() => {
-    if (!openId) return;
-    const ctrl = new AbortController();
-    setDetail(null);
-    loadDetail(openId, ctrl.signal);
-    return () => ctrl.abort();
-  }, [openId, loadDetail]);
-
   const afterAction = () => {
     setReloadKey((n) => n + 1);
-    if (openId) loadDetail(openId);
   };
 
   const rows = result?.data ?? [];
@@ -255,6 +194,8 @@ const JobsPage: React.FC = () => {
     setSearchInput("");
     setParams(next, { replace: true });
   };
+
+  if (openParam) return <Navigate replace to={jobDetailPath(openParam)} />;
 
   return (
     <div className="space-y-6">
@@ -475,7 +416,7 @@ const JobsPage: React.FC = () => {
                         key={j._id}
                         className="cursor-pointer"
                         data-state={selected.has(j._id) ? "selected" : undefined}
-                        onClick={() => setOpenId(j._id)}
+                        onClick={() => navigate(jobDetailPath(j._id))}
                       >
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Checkbox
@@ -486,7 +427,14 @@ const JobsPage: React.FC = () => {
                         </TableCell>
                         <TableCell>
                           <div className="font-medium flex items-center gap-1">
-                            {j.title}
+                            {/* A real link: cmd/middle-click opens the job in a new tab. */}
+                            <Link
+                              to={jobDetailPath(j._id)}
+                              className="hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {j.title}
+                            </Link>
                             {j.publicUrl && j.moderation.status !== "removed" && (
                               <a
                                 href={j.publicUrl}
@@ -584,183 +532,6 @@ const JobsPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
-
-      {/* Job drawer */}
-      <Sheet open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-          {detailError ? (
-            <Alert variant="destructive" className="mt-8">
-              <AlertDescription>{detailError}</AlertDescription>
-            </Alert>
-          ) : !detail ? (
-            <div className="space-y-4 mt-8">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-40 w-full" />
-            </div>
-          ) : (
-            <div className="space-y-6">
-              <SheetHeader className="text-left">
-                <SheetTitle>{detail.title}</SheetTitle>
-                <SheetDescription>
-                  {detail.companyId?.name ?? "No company"} · created {fmtDate(detail.createdAt)} ·{" "}
-                  {detail.applicationCount} application{detail.applicationCount === 1 ? "" : "s"}
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="capitalize">
-                  {detail.status}
-                </Badge>
-                <ModerationBadge status={detail.moderation.status} />
-                <div className="ml-auto">
-                  <JobActionsMenu
-                    jobId={detail._id}
-                    jobTitle={detail.title}
-                    status={detail.status}
-                    moderationStatus={detail.moderation.status}
-                    posterStatus={detail.posterStatus}
-                    onDone={afterAction}
-                    triggerLabel="Actions"
-                    tags={detail.tags ?? []}
-                  />
-                </div>
-              </div>
-              {detail.tags && detail.tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">Tags</span>
-                  <JobTagBadges tags={detail.tags} max={MAX_DRAWER_TAGS} />
-                </div>
-              )}
-
-              {detail.moderation.status !== "none" && (
-                <Alert variant={detail.moderation.status === "removed" ? "destructive" : "default"}>
-                  <AlertDescription>
-                    <div className="font-medium">
-                      {detail.moderation.status === "removed" ? "Removed" : "Flagged"}{" "}
-                      {fmtDateTime(detail.moderation.at)}
-                      {detail.moderation.by ? ` by ${personName(detail.moderation.by)}` : " automatically"}
-                    </div>
-                    {detail.moderation.reason && <div>{detail.moderation.reason}</div>}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <AutoFlagChips flags={detail.moderation.autoFlags} />
-
-              <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-sm">
-                <dt className="text-muted-foreground">Salary</dt>
-                <dd className="col-span-2">
-                  {detail.salary?.min || detail.salary?.max
-                    ? `${detail.salary?.currency ?? ""} ${money(detail.salary?.min)}–${money(detail.salary?.max)}`.trim()
-                    : "—"}
-                </dd>
-                <dt className="text-muted-foreground">Location</dt>
-                <dd className="col-span-2">
-                  {detail.location?.formattedAddress || detail.location?.city || "—"}
-                </dd>
-                <dt className="text-muted-foreground">Type</dt>
-                <dd className="col-span-2 capitalize">{detail.type ?? "—"}</dd>
-                <dt className="text-muted-foreground">Experience</dt>
-                <dd className="col-span-2">
-                  {detail.experienceYears != null ? `${detail.experienceYears}+ years` : "—"}
-                </dd>
-                <dt className="text-muted-foreground">Posted by</dt>
-                <dd className="col-span-2">
-                  {detail.postedBy ? (
-                    <PersonLink
-                      p={{
-                        _id: detail.postedBy._id,
-                        email: detail.postedBy.email,
-                        name: personName(detail.postedBy),
-                        role: detail.postedBy.role,
-                      }}
-                    />
-                  ) : (
-                    "—"
-                  )}
-                  {detail.postedBy?.role && (
-                    <span className="text-muted-foreground capitalize"> · {detail.postedBy.role}</span>
-                  )}
-                </dd>
-                {detail.assignedRecruiterId && (
-                  <>
-                    <dt className="text-muted-foreground">Claimed by</dt>
-                    <dd className="col-span-2">
-                      <PersonLink
-                        p={{
-                          _id: detail.assignedRecruiterId._id,
-                          email: detail.assignedRecruiterId.email,
-                          name: personName(detail.assignedRecruiterId),
-                          role: "recruiter",
-                        }}
-                      />
-                    </dd>
-                  </>
-                )}
-                <dt className="text-muted-foreground">Public link</dt>
-                <dd className="col-span-2 break-all">
-                  {detail.publicUrl ? (
-                    <a
-                      href={detail.publicUrl}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="text-primary hover:underline inline-flex items-center gap-1"
-                    >
-                      {detail.publicUrl}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    "—"
-                  )}
-                  {detail.moderation.status === "removed" && (
-                    <div className="text-xs text-muted-foreground">Returns "not found" while removed</div>
-                  )}
-                </dd>
-              </dl>
-
-              {detail.skills && detail.skills.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {detail.skills.map((s) => (
-                    <Badge key={s._id} variant="outline">
-                      {s.name}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-
-              {(detail.summary || detail.description) && (
-                <div className="space-y-2 text-sm">
-                  {detail.summary && <p className="font-medium">{detail.summary}</p>}
-                  {detail.description && (
-                    <p className="text-muted-foreground whitespace-pre-line line-clamp-[12]">
-                      {stripHtml(detail.description)}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-2 border-t pt-4">
-                <h4 className="text-sm font-medium">Moderation history</h4>
-                {detail.history.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No admin actions yet</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {detail.history.map((h) => (
-                      <li key={h._id} className="text-sm">
-                        <span className="font-medium">{ACTION_LABELS[h.action] ?? h.action}</span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {personName(h.actorId)} · {fmtDateTime(h.createdAt)}
-                        </span>
-                        {h.reason && <div className="text-muted-foreground">{h.reason}</div>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
     </div>
   );
 };

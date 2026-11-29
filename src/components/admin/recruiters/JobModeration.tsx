@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+// Admin job pipeline 3.1: sonner (the only toaster mounted; useToast never showed).
+import { toast } from "sonner";
 import { adminJobsApi } from "@/api/adminJobs";
 import type { AdminJobTag, JobModerationStatus } from "@/types/recruiterAdmin";
 import { ReasonDialog } from "./RecruiterBits";
@@ -70,7 +71,6 @@ export const JobActionsMenu: React.FC<{
   triggerLabel?: string;
   tags?: AdminJobTag[];
 }> = ({ jobId, jobTitle, status, moderationStatus, posterStatus, onDone, triggerLabel, tags }) => {
-  const { toast } = useToast();
   const [pending, setPending] = useState<ActionKey | null>(null);
   const [editingTags, setEditingTags] = useState(false);
   const actions = availableJobActions({ status, moderationStatus, posterStatus });
@@ -81,15 +81,11 @@ export const JobActionsMenu: React.FC<{
     try {
       if (pending === "poster") await adminJobsApi.regeneratePoster(jobId);
       else await adminJobsApi.moderate(jobId, pending, reason);
-      toast({ title: JOB_ACTIONS[pending].confirm + " done", description: "Recorded in the activity log" });
+      toast.success(`${JOB_ACTIONS[pending].confirm} done`, { description: "Recorded in the activity log" });
       setPending(null);
       onDone();
     } catch (e) {
-      toast({
-        title: "Action failed",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
-      });
+      toast.error("Action failed", { description: e instanceof Error ? e.message : "Unknown error" });
     }
   };
 

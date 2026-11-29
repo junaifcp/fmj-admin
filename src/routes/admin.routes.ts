@@ -44,6 +44,8 @@ const Qualifications = lazyWithReload(
 );
 const RecruiterCompanies = lazyWithReload(() => import("@/pages/admin/recruiters/Companies"));
 const RecruiterJobs = lazyWithReload(() => import("@/pages/admin/recruiters/Jobs"));
+// Admin job pipeline 3.1: one job's page (Matched, Applied, Details, History).
+const JobPipeline = lazyWithReload(() => import("@/pages/admin/hiring/JobPipeline"));
 const RecruiterJobDesk = lazyWithReload(() => import("@/pages/admin/recruiters/JobDesk"));
 const RecruiterApplications = lazyWithReload(() => import("@/pages/admin/recruiters/Applications"));
 const RecruiterActivityLog = lazyWithReload(() => import("@/pages/admin/recruiters/ActivityLog"));
@@ -186,6 +188,11 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "hiring/jobs",
       element: RecruiterJobs,
+    },
+    // Admin job pipeline 3.1: after the fixed hiring/jobs path.
+    {
+      path: "hiring/jobs/:id",
+      element: JobPipeline,
     },
     {
       path: "hiring/applications",

@@ -174,7 +174,7 @@ const AdminLayout: React.FC = () => {
       name: "Jobs",
       href: PATHS.ADMIN.HIRING.JOBS,
       icon: FileText,
-      exact: true,
+      // Admin job pipeline 3.1: not exact, so a job's page keeps "Jobs" highlighted.
     },
     {
       name: "Applications",

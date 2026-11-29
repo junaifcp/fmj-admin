@@ -35,7 +35,7 @@ import {
   getFilterPresetOptions,
 } from "@/utils/dateFilters";
 import { fmtDate } from "@/components/admin/recruiters/recruiterFormat";
-import { PATHS } from "@/routes/paths";
+import { PATHS, jobDetailPath } from "@/routes/paths";
 import { applicationStatusChartColor, applicationStatusLabel } from "@/constants/applicationStatus";
 
 const DEFAULT_PRESET: DateFilterPreset = "last30days";
@@ -59,7 +59,7 @@ const OWNER_OPTIONS: [ApplicationsOwnerScope, string][] = [
 ];
 const toOwnerScope = (v: string | null): ApplicationsOwnerScope =>
   v === "recruiters" || v === "employers" ? v : "all";
-const jobHref = (id: string) => `${PATHS.ADMIN.HIRING.JOBS}?tab=all&open=${id}`;
+const jobHref = (id: string) => jobDetailPath(id);
 
 const Stat: React.FC<{ label: string; value: React.ReactNode; sub?: string; loading: boolean }> = ({
   label,
