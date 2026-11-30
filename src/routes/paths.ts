@@ -51,6 +51,8 @@ export const PATHS = {
       COMPANIES: "/admin/hiring/companies",
       /** Jobs moderation. ?tab=flagged|removed|all plus any list filter. */
       JOBS: "/admin/hiring/jobs",
+      /** Admin job pipeline 3.1: one job's page. ?tab=matched|applied|details|history */
+      JOB_DETAIL: "/admin/hiring/jobs/:id",
       /** Applications health. ?owner=recruiters|employers|all, ?recruiterId= */
       APPLICATIONS: "/admin/hiring/applications",
       /** Activity log. ?actorId=, ?action=, ?targetType=, ?targetId= */
@@ -82,6 +84,10 @@ export const LEGACY_REDIRECTS: { from: string; to: string }[] = [
 
 /** Employer admin 6.2: Employer Detail is live, so owner links open it. */
 export const EMPLOYER_DETAIL_LIVE = true;
+
+/** Admin job pipeline 3.1: one job's page (optionally on a tab). */
+export const jobDetailPath = (id: string, tab?: string): string =>
+  `${PATHS.ADMIN.HIRING.JOBS}/${encodeURIComponent(id)}${tab ? `?tab=${tab}` : ""}`;
 
 /** Owner detail page by role. */
 export const ownerDetailPath = (role: string | undefined | null, id: string): string | null => {

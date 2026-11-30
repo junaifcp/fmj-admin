@@ -32,7 +32,7 @@ import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
 import { PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, formatRupees } from "@/components/admin/employers/paymentLabels";
 import { CHANNEL_LABELS } from "@/components/admin/employers/employerLabels";
-import { PATHS } from "@/routes/paths";
+import { PATHS, jobDetailPath } from "@/routes/paths";
 
 const PAGE_SIZE = 25;
 const ALL = "all";
@@ -399,7 +399,7 @@ const Payments: React.FC = () => {
                           <DropdownMenuContent align="end">
                             {p.job && (
                               <DropdownMenuItem asChild>
-                                <Link to={`${PATHS.ADMIN.HIRING.JOBS}?tab=all&open=${p.job._id}`}>Open job</Link>
+                                <Link to={jobDetailPath(p.job._id)}>Open job</Link>
                               </DropdownMenuItem>
                             )}
                             {p.employer && (

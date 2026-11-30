@@ -29,7 +29,7 @@ import { fmtDate, fmtDateTime } from "@/components/admin/recruiters/recruiterFor
 import { ReasonDialog } from "@/components/admin/recruiters/RecruiterBits";
 import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import { WHATSAPP_TEMPLATE_LABELS } from "@/components/admin/employers/employerLabels";
-import { PATHS } from "@/routes/paths";
+import { PATHS, jobDetailPath } from "@/routes/paths";
 
 const PAGE_SIZE = 25;
 const ALL = "all";
@@ -347,7 +347,7 @@ const Whatsapp: React.FC = () => {
                             <div className="font-medium">{WHATSAPP_TEMPLATE_LABELS[m.template] ?? m.template}</div>
                             {m.job && (
                               <Link
-                                to={`${PATHS.ADMIN.HIRING.JOBS}?tab=all&open=${m.job._id}`}
+                                to={jobDetailPath(m.job._id)}
                                 className="text-xs text-primary hover:underline"
                               >
                                 {m.job.title}

@@ -15,7 +15,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, RefreshCw,
 import { useToast } from "@/hooks/use-toast";
 import { convertToCSV, downloadCSV } from "@/utils/csv";
 import { fmtDateTime, personName } from "@/components/admin/recruiters/recruiterFormat";
-import { PATHS, ownerDetailPath } from "@/routes/paths";
+import { PATHS, ownerDetailPath, jobDetailPath } from "@/routes/paths";
 
 const PAGE_SIZE = 50;
 const EXPORT_CAP = 5000;
@@ -39,6 +39,10 @@ const ACTION_LABELS: Record<string, string> = {
   // Job tags 2.2
   "job.tags_set": "Edited job tags",
   "job.tags_bulk": "Changed job tags (bulk)",
+  // Admin job pipeline 2.1 / 2.2
+  "job.candidate_decision": "Decided on a candidate",
+  "job.candidate_remark": "Remark on a candidate",
+  "job.invite_bulk": "Sent WhatsApp invites",
   "jobdesk.assign": "Assigned employer job",
   "jobdesk.unassign": "Unassigned employer job",
   "jobdesk.set_plan": "Set job desk plan",
@@ -80,7 +84,7 @@ function targetHref(row: AdminActivityRow): string | null {
     case "company":
       return `${PATHS.ADMIN.HIRING.COMPANIES}?tab=all&open=${id}`;
     case "job":
-      return `${PATHS.ADMIN.HIRING.JOBS}?tab=all&open=${id}`;
+      return jobDetailPath(id);
     // Employer admin 4.1: employer targets. Their pages ship in 6.2 (employer),
     // 8.1 (cvDrop), 8.2 (careerPage) and 10.2 (payment); until then, no link.
     case "employer":

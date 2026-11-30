@@ -78,6 +78,17 @@ export default {
           light: "hsl(var(--navy-light))",
           icon: "hsl(var(--navy-icon))",
         },
+        // Admin job pipeline 3.1: the hiring apps' full-view colours (employer-frontend
+        // tailwind.config.ts), used by the ported Top picks cards and profile sheet.
+        fullview: {
+          success: "#157f3d",
+          successSoft: "#e7f5ec",
+          yellowSoft: "#fef5cc",
+          yellowText: "#8a6d00",
+          lineStrong: "#8a95a5",
+          navy700: "#1b3150",
+          study: "#c9d1dc",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
