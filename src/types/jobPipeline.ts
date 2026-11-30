@@ -182,7 +182,8 @@ export interface InviteResult {
     name: string | null;
     language: string;
     ready: boolean;
-    vars: Record<"1" | "2" | "3" | "4", string>;
+    /** 6.1: candidate_invite_template_04's named variables (variable_01…05). */
+    vars: Record<string, string>;
   };
   invites?: { candidateUserId: string; status: "queued" | "failed" }[];
 }

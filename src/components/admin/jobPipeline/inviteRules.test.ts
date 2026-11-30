@@ -8,7 +8,12 @@ import {
   anyQueued,
   inviteState,
   patchRowAfterInvite,
-  previewText,
+  cardInviteVars,
+  inviteButtonState,
+  inviteErrorText,
+  inviteJobLink,
+  inviteVarLines,
+  sendsAtFor,
   selectedCount,
   selectionReducer,
   sendsAtLabel,
@@ -86,9 +91,98 @@ test("send time label in IST", () => {
   assert.equal(sendsAtLabel("2026-11-29T12:30:00Z", NOW), "at 18:00 today (IST)");
 });
 
-test("preview text uses the job's values", () => {
-  assert.equal(
-    previewText({ "1": "<first name>", "2": "Line cook", "3": "Spice Hub", "4": "Kochi" }),
-    "Hi <first name>, your FitMyJob profile is a strong match for *Line cook* at Spice Hub, Kochi. Tap below to see the job and apply in a minute.",
+// ---------------------------------------------------------------------------
+// 6.1: one invite at a time (candidate_invite_template_04)
+// ---------------------------------------------------------------------------
+
+const JOB = {
+  id: "j1",
+  title: "Line cook",
+  companyName: "Spice Hub",
+  city: "Kochi",
+  publicUrl: "https://app.fitmyjob.com/jobs/cook42a",
+};
+
+test("6.1 message values: first name, job, company, city, UTM link (no API call)", () => {
+  const v = cardInviteVars("  Anu Mathew ", JOB);
+  assert.equal(v.variable_01, "Anu");
+  assert.equal(v.variable_02, "Line cook");
+  assert.equal(v.variable_03, "Spice Hub");
+  assert.equal(v.variable_04, "Kochi");
+  const u = new URL(v.variable_05);
+  assert.equal(u.pathname, "/jobs/cook42a");
+  assert.equal(u.searchParams.get("utm_source"), "whatsapp");
+  assert.equal(u.searchParams.get("utm_medium"), "admin_invite");
+  assert.equal(u.searchParams.get("utm_campaign"), "job_j1");
+  // The server's fallbacks.
+  const empty = cardInviteVars("", { id: "j1", title: "", companyName: null, city: null, publicUrl: null });
+  assert.deepEqual(
+    [empty.variable_01, empty.variable_02, empty.variable_03, empty.variable_04],
+    ["there", "a job", "a company on FitMyJob", "near you"],
   );
+  assert.equal(inviteJobLink({ id: "j1", publicUrl: null }), null);
+  assert.deepEqual(
+    inviteVarLines(v).map((l) => l.label),
+    ["Name", "Job", "Company", "Location", "Link"],
+  );
+  assert.deepEqual(inviteVarLines({ "1": "old" }), [], "positional keys are not shown");
+});
+
+test("6.1 send time: inside 09:30–20:30 IST now, else the next 09:30", () => {
+  assert.equal(sendsAtFor(NOW).toISOString(), NOW.toISOString()); // 11:30 IST
+  // 22:00 IST → 09:30 IST next day.
+  assert.equal(sendsAtFor(new Date("2026-11-29T16:30:00Z")).toISOString(), "2026-11-30T04:00:00.000Z");
+  // 07:00 IST → 09:30 IST the same day.
+  assert.equal(sendsAtFor(new Date("2026-11-29T01:30:00Z")).toISOString(), "2026-11-29T04:00:00.000Z");
+});
+
+test("6.1 card button: Applied > Invited > Retry > blocked > Invite to apply", () => {
+  const inv = (status: "queued" | "sent" | "failed", at: string | null = null) => ({
+    status,
+    channel: "whatsapp" as const,
+    source: "admin" as const,
+    at,
+    clickedAt: null,
+    error: null,
+  });
+  const row = (over: Record<string, unknown>) =>
+    ({ state: "not_applied", invite: null, inviteBlock: null, ...over }) as any;
+  assert.deepEqual(inviteButtonState(row({ state: "applied", inviteBlock: "applied" }), NOW), { kind: "applied" });
+  assert.deepEqual(
+    inviteButtonState(row({ state: "applied", invite: inv("sent"), inviteBlock: "applied" }), NOW),
+    { kind: "applied" },
+    "applied wins over invited",
+  );
+  assert.deepEqual(
+    inviteButtonState(row({ state: "invited", invite: inv("sent"), inviteBlock: "already_invited" }), NOW),
+    { kind: "invited", sendsAt: null },
+  );
+  // Queued at 23:00 IST yesterday, now 11:30 IST: already due, no "sends at".
+  assert.deepEqual(
+    inviteButtonState(row({ invite: inv("queued", "2026-11-28T17:30:00Z"), inviteBlock: "already_invited" }), NOW),
+    { kind: "invited", sendsAt: null },
+  );
+  // Queued at 22:00 IST, seen at 22:05 IST: sends at 09:30 tomorrow.
+  const late = new Date("2026-11-29T16:35:00Z");
+  assert.deepEqual(
+    inviteButtonState(row({ invite: inv("queued", "2026-11-29T16:30:00Z"), inviteBlock: "already_invited" }), late),
+    { kind: "invited", sendsAt: "2026-11-30T04:00:00.000Z" },
+  );
+  assert.deepEqual(inviteButtonState(row({ invite: inv("failed") }), NOW), { kind: "failed" });
+  assert.deepEqual(
+    inviteButtonState(row({ invite: inv("failed"), inviteBlock: "fatigue" }), NOW),
+    { kind: "blocked", reason: "fatigue" },
+    "a failed invite that is now blocked can't be retried",
+  );
+  assert.deepEqual(inviteButtonState(row({ inviteBlock: "no_whatsapp" }), NOW), {
+    kind: "blocked",
+    reason: "no_whatsapp",
+  });
+  assert.deepEqual(inviteButtonState(row({}), NOW), { kind: "ready" });
+});
+
+test("6.1 server errors read as one line", () => {
+  assert.match(inviteErrorText("TEMPLATE_NOT_READY", "x"), /aren't set up/);
+  assert.match(inviteErrorText("BULK_INVITES_OFF", "x"), /one candidate at a time/);
+  assert.equal(inviteErrorText(undefined, "Network Error"), "Network Error");
 });

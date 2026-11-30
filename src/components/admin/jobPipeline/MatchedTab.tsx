@@ -10,6 +10,8 @@
 // when it would add people.
 // 3.4: multi-select (checkboxes, select page, select all at ≥ X%), a sticky action bar,
 // the WhatsApp invite dialog, and cards patched to Invited right after a send.
+// 6.1: bulk is behind VITE_ADMIN_BULK_INVITE (off): each card has its own
+// "Invite to apply" button (CardInvite), one candidate per send.
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
@@ -37,6 +39,8 @@ import { PicksFiltersSheet } from "./PicksFiltersSheet";
 import { FILTER_PARAMS, activeFilterCount, filtersKey, filtersToApi, filtersToParams, parseFilters } from "./filters";
 import { adminInsightsKey, adminPicksQueryKey } from "./jobPipelineKeys";
 import { InviteDialog } from "./InviteDialog";
+import { CardInvite } from "./CardInvite";
+import { BULK_INVITES } from "./inviteFlags";
 import { BestToInvite } from "./BestToInvite";
 import { BEST_OPEN_BELOW_APPLICANTS } from "./insightsRules";
 import { useJobInsights } from "./useJobInsights";
@@ -206,7 +210,8 @@ export function MatchedTab({
     }
   };
 
-  const onSent = (result: InviteResult) => {
+  /** After any send: patch the sent rows to Invited and refresh the funnel. */
+  const applySent = (result: InviteResult) => {
     const statusOf = new Map((result.invites ?? []).map((i) => [i.candidateUserId, i.status]));
     const at = new Date();
     queryClient.setQueriesData<InfiniteData<AdminPicksData>>({ queryKey: ["admin-job-picks", jobId] }, (old) =>
@@ -225,6 +230,12 @@ export function MatchedTab({
     );
     void queryClient.invalidateQueries({ queryKey: ["admin-job-picks", jobId], refetchType: "none" });
     void queryClient.invalidateQueries({ queryKey: adminInsightsKey(jobId) });
+  };
+
+  /** The bulk dialog's send (3.4): patch, clear the selection, one summary toast. */
+  const onSent = (result: InviteResult) => {
+    applySent(result);
+    const at = new Date();
     dispatch({ type: "clear" });
     const skipped = Object.values(result.skipped).reduce((a, b) => a + (b ?? 0), 0);
     const failed = (result.invites ?? []).filter((i) => i.status === "failed").length;
@@ -316,9 +327,13 @@ export function MatchedTab({
           rows={insights.data!.bestToInvite}
           defaultOpen={(insights.data!.funnel?.applied ?? 0) < BEST_OPEN_BELOW_APPLICANTS}
           canInvite={meta.job.live}
+          bulk={BULK_INVITES}
           onInvite={(ids) => openInvite(ids)}
           onSelect={(ids) => dispatch({ type: "page", ids, on: true })}
           onOpenProfile={onOpenProfile}
+          renderInvite={(r) => (
+            <CardInvite jobId={jobId} job={meta.job} row={r} now={now} onSent={applySent} compact />
+          )}
         />
       )}
 
@@ -349,15 +364,17 @@ export function MatchedTab({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <label className="flex items-center gap-2">
-              <Checkbox
-                checked={pageAllSelected || selection.allMatching}
-                disabled={eligibleIds.length === 0 || selection.allMatching}
-                onCheckedChange={(on) => dispatch({ type: "page", ids: eligibleIds, on: on === true })}
-                aria-label="Select everyone shown"
-              />
-              Select shown ({eligibleIds.length.toLocaleString("en-IN")})
-            </label>
+            {BULK_INVITES && (
+              <label className="flex items-center gap-2">
+                <Checkbox
+                  checked={pageAllSelected || selection.allMatching}
+                  disabled={eligibleIds.length === 0 || selection.allMatching}
+                  onCheckedChange={(on) => dispatch({ type: "page", ids: eligibleIds, on: on === true })}
+                  aria-label="Select everyone shown"
+                />
+                Select shown ({eligibleIds.length.toLocaleString("en-IN")})
+              </label>
+            )}
             <button
               type="button"
               aria-pressed={hideInvited}
@@ -409,7 +426,7 @@ export function MatchedTab({
                   now={now}
                   onOpenProfile={onOpenProfile}
                   select={
-                    <span
+                    BULK_INVITES && <span
                       className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm"
                       title={block ? BLOCK_LABELS[block] : undefined}
                     >
@@ -422,18 +439,10 @@ export function MatchedTab({
                     </span>
                   }
                   footer={
-                    <>
-                      {r.invite?.status === "failed" && (
-                        <button
-                          type="button"
-                          className="mb-2 text-xs font-semibold text-destructive hover:underline"
-                          onClick={() => openInvite([r.candidateUserId])}
-                        >
-                          Invite failed · Retry
-                        </button>
-                      )}
+                    <div className="space-y-2">
+                      <CardInvite jobId={jobId} job={meta.job} row={r} now={now} onSent={applySent} />
                       {onDecide && <CardDecision row={r} now={now} onDecide={onDecide} busy={busy} />}
-                    </>
+                    </div>
                   }
                 />
               );

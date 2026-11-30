@@ -5,7 +5,7 @@
 // template preview. Send is the only real write. While the template isn't set up
 // (ADMIN_WA_INVITE_ENABLED off), it says so and offers Close only.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, MessageCircle } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { adminJobPipelineApi } from "@/api/adminJobPipeline";
 import type { InviteRequest, InviteResult } from "@/types/jobPipeline";
@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { previewText, sendsAtLabel, skipLines } from "./inviteRules";
+import { inviteVarLines, sendsAtLabel, skipLines } from "./inviteRules";
 
 export function InviteDialog({
   jobId,
@@ -108,13 +108,17 @@ export function InviteDialog({
               <dd>{d.dailyRemaining.toLocaleString("en-IN")} admin invites left</dd>
             </dl>
             <div>
-              <div className="mb-1 text-xs text-muted-foreground">Preview (suggested copy; the approved template may differ)</div>
-              <div className="rounded-2xl rounded-tl-sm bg-[#dcf8c6] px-3 py-2 text-[13px] leading-5 text-[#111b21] shadow-sm">
-                {previewText(d.template.vars)}
-                <div className="mt-2 flex items-center justify-center gap-1.5 border-t border-black/10 pt-2 text-[13px] font-medium text-[#027eb5]">
-                  <MessageCircle className="h-3.5 w-3.5" /> View job &amp; apply
-                </div>
+              <div className="mb-1 text-xs text-muted-foreground">
+                Message values (the wording is the approved WhatsApp template)
               </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-xl bg-[#dcf8c6] px-3 py-2 text-[13px] leading-5 text-[#111b21]">
+                {inviteVarLines(d.template.vars).map((l) => (
+                  <div key={l.label} className="contents">
+                    <dt className="text-[#111b21]/60">{l.label}</dt>
+                    <dd className="min-w-0 break-words">{l.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
             {!d.template.ready && (
               <Alert className="border-amber-300 bg-amber-50 text-amber-900">

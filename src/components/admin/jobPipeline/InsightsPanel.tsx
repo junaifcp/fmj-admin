@@ -43,7 +43,11 @@ export function InsightsPanel({
     <div className="space-y-3">
       {/* One row: scrolls sideways on narrow screens (the page itself never does). */}
       <ol
-        className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:grid lg:grid-cols-7 lg:overflow-visible lg:px-0 lg:pb-0"
+        className={cn(
+          "-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0",
+          // 6.1: six steps unless old tracked links brought clicks.
+          steps.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-6",
+        )}
         aria-label="Hiring funnel for this job"
       >
         {steps.map((s, i) => (

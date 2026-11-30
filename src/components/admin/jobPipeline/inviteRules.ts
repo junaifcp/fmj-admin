@@ -131,10 +131,129 @@ export function sendsAtLabel(sendsAt: string | null, now: Date): string | null {
   return `at ${time} ${when} (IST)`;
 }
 
+// ---------------------------------------------------------------------------
+// 6.1: one invite at a time (candidate_invite_template_04)
+// ---------------------------------------------------------------------------
+
+/** The template's named variables, labelled for the preview. */
+export const INVITE_VAR_LABELS: Record<string, string> = {
+  variable_01: "Name",
+  variable_02: "Job",
+  variable_03: "Company",
+  variable_04: "Location",
+  variable_05: "Link",
+};
+
+/** The preview lines, in template order (unknown keys are left out). */
+export function inviteVarLines(vars: Record<string, string>): { label: string; value: string }[] {
+  return Object.entries(INVITE_VAR_LABELS)
+    .filter(([k]) => typeof vars[k] === "string" && vars[k])
+    .map(([k, label]) => ({ label, value: vars[k] }));
+}
+
+export interface InviteJob {
+  id: string;
+  title: string;
+  companyName: string | null;
+  city: string | null;
+  publicUrl: string | null;
+}
+
+const clean = (s: unknown, fallback: string) =>
+  (typeof s === "string" && s.trim() ? s.trim() : fallback).slice(0, 60);
+
+/** The job page with the invite's UTM tags, as the server builds variable_05. */
+export function inviteJobLink(job: Pick<InviteJob, "id" | "publicUrl">): string | null {
+  if (!job.publicUrl) return null;
+  try {
+    const u = new URL(job.publicUrl);
+    u.searchParams.set("utm_source", "whatsapp");
+    u.searchParams.set("utm_medium", "admin_invite");
+    u.searchParams.set("utm_campaign", `job_${job.id}`);
+    return u.toString();
+  } catch {
+    return job.publicUrl;
+  }
+}
+
 /**
- * The template body as the suggested copy reads (docs Deviations 2.2), with this job's
- * values. The approved Meta template may word it differently.
+ * One card's message values, from what the page already has (no API call). Mirrors the
+ * server's inviteBodyVars: first name or "there", and the same fallbacks.
  */
-export function previewText(vars: Record<"1" | "2" | "3" | "4", string>): string {
-  return `Hi ${vars["1"]}, your FitMyJob profile is a strong match for *${vars["2"]}* at ${vars["3"]}, ${vars["4"]}. Tap below to see the job and apply in a minute.`;
+export function cardInviteVars(name: string, job: InviteJob): Record<string, string> {
+  return {
+    variable_01: clean(name.trim().split(/\s+/)[0], "there"),
+    variable_02: clean(job.title, "a job"),
+    variable_03: clean(job.companyName, "a company on FitMyJob"),
+    variable_04: clean(job.city, "near you"),
+    variable_05: inviteJobLink(job) ?? "The job's page on FitMyJob",
+  };
+}
+
+/** The server's default IST send window (09:30–20:30). */
+const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
+const DAY_MS = 86_400_000;
+export const WINDOW_START_MIN = 9 * 60 + 30;
+export const WINDOW_END_MIN = 20 * 60 + 30;
+
+/** When a message queued at `at` leaves: `at` inside the window, else the next 09:30 IST. */
+export function sendsAtFor(at: Date, startMin = WINDOW_START_MIN, endMin = WINDOW_END_MIN): Date {
+  const local = at.getTime() + IST_OFFSET_MS;
+  const min = Math.floor((local % DAY_MS) / 60_000);
+  if (min >= startMin && min < endMin) return at;
+  const dayStart = local - (local % DAY_MS) - IST_OFFSET_MS;
+  const todayStart = dayStart + startMin * 60_000;
+  return new Date(at.getTime() < todayStart ? todayStart : todayStart + DAY_MS);
+}
+
+export type InviteButton =
+  | { kind: "applied" }
+  /** `sendsAt`: still queued for later (quiet hours), else null. */
+  | { kind: "invited"; sendsAt: string | null }
+  | { kind: "failed" }
+  | { kind: "blocked"; reason: InviteBlockReason }
+  | { kind: "ready" };
+
+/** The card's invite button (6.1): Applied > Invited > Retry > why not > Invite to apply. */
+export function inviteButtonState(
+  row: Pick<AdminPickRow, "state" | "invite" | "inviteBlock">,
+  now: Date,
+): InviteButton {
+  if (row.state === "applied" || row.inviteBlock === "applied") return { kind: "applied" };
+  const inv = row.invite;
+  if (inv && inv.status !== "failed") {
+    let sendsAt: string | null = null;
+    if (inv.status === "queued" && inv.at) {
+      const at = sendsAtFor(new Date(inv.at));
+      if (at.getTime() - now.getTime() > 90_000) sendsAt = at.toISOString();
+    }
+    return { kind: "invited", sendsAt };
+  }
+  if (inv?.status === "failed" && row.inviteBlock === null) return { kind: "failed" };
+  if (row.inviteBlock) return { kind: "blocked", reason: row.inviteBlock };
+  return { kind: "ready" };
+}
+
+/** "09:30" (IST) for the Invited button. */
+export function istTime(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+/** A send's server error as one line (error codes from the invite route). */
+export function inviteErrorText(code: string | undefined, message: string): string {
+  switch (code) {
+    case "TEMPLATE_NOT_READY":
+      return "WhatsApp invites aren't set up yet (template or flag on the server).";
+    case "JOB_NOT_LIVE":
+      return "This job isn't live, so it can't send invites.";
+    case "BULK_INVITES_OFF":
+      return "Invite one candidate at a time.";
+    default:
+      return message || "Invite not sent";
+  }
 }

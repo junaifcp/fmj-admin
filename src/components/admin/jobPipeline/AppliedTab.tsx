@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { AdminPickCard } from "./AdminPickCard";
 import { ActiveFilterChips } from "./ActiveFilterChips";
 import { CardDecision } from "./CardDecision";
+import { CardInvite } from "./CardInvite";
 import { PicksFiltersSheet } from "./PicksFiltersSheet";
 import { FILTER_PARAMS, activeFilterCount, filtersKey, filtersToApi, filtersToParams, parseFilters } from "./filters";
 import { adminPicksQueryKey } from "./jobPipelineKeys";
@@ -162,7 +163,13 @@ export function AppliedTab({
                 row={r}
                 now={now}
                 onOpenProfile={onOpenProfile}
-                footer={<CardDecision row={r} now={now} onDecide={onDecide} busy={busy} />}
+                footer={
+                  <div className="space-y-2">
+                    {/* 6.1: every applicant's invite button reads "Applied". */}
+                    <CardInvite jobId={jobId} job={meta.job} row={r} now={now} onSent={() => undefined} />
+                    <CardDecision row={r} now={now} onDecide={onDecide} busy={busy} />
+                  </div>
+                }
               />
             ))}
           </div>

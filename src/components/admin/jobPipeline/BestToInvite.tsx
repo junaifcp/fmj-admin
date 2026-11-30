@@ -3,7 +3,8 @@
 // server ranked (match % plus recent activity, verified, intro video, complete profile,
 // same city; adminJobInsightsRules on the backend), all invitable. One click invites
 // them (the 3.4 dialog with its dry run) or ticks them in the list.
-import { useState } from "react";
+// 6.1: with bulk off, the two bulk buttons go and each row gets its own invite button.
+import { useState, type ReactNode } from "react";
 import { ChevronDown, MessageCircle, ShieldCheck, Sparkles, Video } from "lucide-react";
 import type { AdminPickRow } from "@/types/jobPipeline";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,11 @@ export function BestToInvite({
   rows,
   defaultOpen,
   canInvite,
+  bulk = true,
   onInvite,
   onSelect,
   onOpenProfile,
+  renderInvite,
 }: {
   rows: AdminPickRow[];
   defaultOpen: boolean;
@@ -26,6 +29,10 @@ export function BestToInvite({
   onInvite: (ids: string[]) => void;
   onSelect: (ids: string[]) => void;
   onOpenProfile?: (row: AdminPickRow) => void;
+  /** 6.1: false = no "Invite these N" / "Select in list". */
+  bulk?: boolean;
+  /** 6.1: the row's own invite button. */
+  renderInvite?: (row: AdminPickRow) => ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [now] = useState(() => new Date());
@@ -49,7 +56,13 @@ export function BestToInvite({
       </button>
       {open && (
         <div className="space-y-3 border-t px-4 pb-4 pt-3">
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+          <ul
+            className={cn(
+              "grid grid-cols-1 gap-2 sm:grid-cols-2",
+              // A button per row (6.1) needs the room: at most three columns.
+              renderInvite ? "xl:grid-cols-3" : "lg:grid-cols-3 2xl:grid-cols-5",
+            )}
+          >
             {rows.map((r) => (
               <li key={r.candidateUserId} className="flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-semibold text-primary-foreground">
@@ -74,10 +87,11 @@ export function BestToInvite({
                     {r.introVideo && <Video className="h-3 w-3 shrink-0" aria-label="Has an intro video" />}
                   </span>
                 </span>
+                {renderInvite && <span className="shrink-0">{renderInvite(r)}</span>}
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-2">
+          {bulk && <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               className="bg-cta text-cta-foreground hover:bg-cta-hover"
@@ -90,7 +104,7 @@ export function BestToInvite({
             <Button size="sm" variant="outline" disabled={!canInvite} onClick={() => onSelect(ids)}>
               Select in list
             </Button>
-          </div>
+          </div>}
         </div>
       )}
     </section>

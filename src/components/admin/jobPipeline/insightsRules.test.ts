@@ -42,6 +42,11 @@ test("funnel steps: counts, step rates, notes, click targets", () => {
   // An empty job: no rates at all.
   const empty = funnelSteps({ matched: 0, invited: 0, invitedByAdmin: 0, clicked: 0, applied: 0, appliedFromInvite: 0, reviewed: 0, shortlisted: 0, hired: 0 }, 50);
   assert.ok(empty.every((x) => x.rate === null && x.note === null));
+  // 6.1: plain-link invites count no clicks, so the Clicked step goes.
+  assert.deepEqual(empty.map((x) => x.key), ["matched", "invited", "applied", "reviewed", "shortlisted", "hired"]);
+  const noClicks = funnelSteps({ ...insights().funnel, clicked: 0 }, 80);
+  assert.equal(noClicks.find((x) => x.key === "clicked"), undefined);
+  assert.equal(noClicks.find((x) => x.key === "applied")?.note, "7 from invites");
 });
 
 test("days text", () => {

@@ -31,9 +31,11 @@ const rate = (a: number, b: number, of: string) => {
  * The strip, left to right. Rates are step to step where the step is a subset of the one
  * before (invited ⊂ matched, clicked ⊂ invited, reviewed ⊂ applied, …); Applied is not a
  * subset of Clicked (people apply on their own), so it shows how many came from invites.
+ * 6.1: the invite template carries the plain job link, so clicks aren't counted; the
+ * Clicked step shows only when there are some (older tracked /i/ links).
  */
 export function funnelSteps(f: JobInsights["funnel"], minMatch: number): FunnelStep[] {
-  return [
+  const steps: FunnelStep[] = [
     { key: "matched", label: `Matched ≥ ${minMatch}%`, count: f.matched, rate: null, note: null, go: { tab: "matched", status: [] } },
     { key: "invited", label: "Invited", count: f.invited, rate: rate(f.invited, f.matched, "matched"), note: f.invitedByAdmin ? `${f.invitedByAdmin} by FitMyJob` : null, go: { tab: "matched", status: [] } },
     { key: "clicked", label: "Clicked", count: f.clicked, rate: rate(f.clicked, f.invited, "invited"), note: null, go: { tab: "matched", status: [] } },
@@ -42,6 +44,7 @@ export function funnelSteps(f: JobInsights["funnel"], minMatch: number): FunnelS
     { key: "shortlisted", label: "Shortlisted", count: f.shortlisted, rate: rate(f.shortlisted, f.applied, "applied"), note: null, go: { tab: "applied", status: ["hired", "shortlisted"] } },
     { key: "hired", label: "Hired", count: f.hired, rate: rate(f.hired, f.shortlisted, "shortlisted"), note: null, go: { tab: "applied", status: ["hired"] } },
   ];
+  return f.clicked > 0 ? steps : steps.filter((s) => s.key !== "clicked");
 }
 
 /** "today", "1 day", "5 days". */
