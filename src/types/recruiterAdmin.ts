@@ -252,6 +252,30 @@ export interface CompanyListRow {
   referenceCode?: string | null;
   jobCount: number;
   createdAt: string;
+  /** Recruiter CRM 4.1: the recruiter who owns the company in the CRM; null when nobody does. */
+  crmOwner?: CrmCompanyOwner | null;
+}
+
+/** Recruiter CRM 4.1: the active CRM claim on a company. */
+export interface CrmCompanyOwner {
+  recruiterUserId: string;
+  name: string;
+  email: string | null;
+  takenAt: string | null;
+}
+
+/** POST /admin/crm/companies/:id/reassign */
+export interface CrmReassignResult {
+  companyId: string;
+  from: { userId: string; name: string };
+  to: { userId: string; name: string };
+  jobsMoved: number;
+}
+
+/** POST /admin/crm/companies/:id/release */
+export interface CrmReleaseResult {
+  companyId: string;
+  jobsUnassigned: number;
 }
 
 /** GET /companies/:id/cv-drop — the company's CV drop, for the admin poster download. */

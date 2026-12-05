@@ -114,6 +114,19 @@ const OwnerCell: React.FC<{ id?: string; name?: string; email?: string; role?: s
   );
 };
 
+/** Recruiter CRM 4.1: the recruiter who owns the company in the CRM, and since when. */
+const CrmOwnerCell: React.FC<{ owner?: CompanyListRow["crmOwner"] }> = ({ owner }) =>
+  owner ? (
+    <div className="text-sm">
+      <OwnerLink id={owner.recruiterUserId} role="recruiter">
+        {owner.name}
+      </OwnerLink>
+      {owner.takenAt && <div className="text-xs text-muted-foreground">Since {fmtDate(owner.takenAt)}</div>}
+    </div>
+  ) : (
+    <span className="text-sm text-muted-foreground">—</span>
+  );
+
 const SummaryList: React.FC<{ title: string; rows: CompanySummary[]; empty: string }> = ({
   title,
   rows,
@@ -359,6 +372,7 @@ const CompaniesPage: React.FC = () => {
                       <TableHead>Company</TableHead>
                       <TableHead>Ref</TableHead>
                       <TableHead>Owner</TableHead>
+                      <TableHead>Recruiter</TableHead>
                       <TableHead>City</TableHead>
                       <TableHead className="text-right">Jobs</TableHead>
                       <TableHead>Created</TableHead>
@@ -369,7 +383,7 @@ const CompaniesPage: React.FC = () => {
                   <TableBody>
                     {rows.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                        <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
                           {tab === "pending" && !search ? "Nothing waiting for review" : "No companies found"}
                         </TableCell>
                       </TableRow>
@@ -398,6 +412,9 @@ const CompaniesPage: React.FC = () => {
                             role={c.ownerRole}
                           />
                         </TableCell>
+                        <TableCell>
+                          <CrmOwnerCell owner={c.crmOwner} />
+                        </TableCell>
                         <TableCell className="text-sm">{c.location?.city || "—"}</TableCell>
                         <TableCell className="text-right">{c.jobCount}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
@@ -412,6 +429,8 @@ const CompaniesPage: React.FC = () => {
                             companyId={c._id}
                             companyName={c.name}
                             onReview={() => setOpenId(c._id)}
+                            crmOwner={c.crmOwner}
+                            onCrmChanged={() => setReloadKey((k) => k + 1)}
                           />
                         </TableCell>
                       </TableRow>
