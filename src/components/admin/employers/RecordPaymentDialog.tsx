@@ -19,8 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { adminJobsApi } from "@/api/adminJobs";
 import { paymentsAdminApi } from "@/api/paidServicesAdmin";
 import type { AdminJobRow } from "@/types/recruiterAdmin";
-import type { PaidPlan, PaymentMethod } from "@/types/employerAdmin";
-import { PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, rupeesToPaise, paiseToRupeesInput } from "./paymentLabels";
+import type { AdminPaymentMethod, PaidPlan } from "@/types/employerAdmin";
+import { ADMIN_PAYMENT_METHODS, PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, rupeesToPaise, paiseToRupeesInput } from "./paymentLabels";
 
 export type PaymentJob = { _id: string; title: string; employer?: string | null };
 
@@ -45,7 +45,7 @@ const RecordPaymentDialog: React.FC<{
   const [plan, setPlan] = useState<PaidPlan>(initialPlan ?? "smart_hire");
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(today());
-  const [method, setMethod] = useState<PaymentMethod>("upi");
+  const [method, setMethod] = useState<AdminPaymentMethod>("upi");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -140,6 +140,7 @@ const RecordPaymentDialog: React.FC<{
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>
             For a job desk service the employer paid for outside the app. This also sets the job's plan.
+            If a recruiter owns the job in the CRM, it turns Converted there and any unpaid invoice for it is replaced.
           </DialogDescription>
         </DialogHeader>
 
@@ -224,12 +225,12 @@ const RecordPaymentDialog: React.FC<{
             </div>
             <div className="space-y-2">
               <Label htmlFor="pay-method">Method</Label>
-              <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
+              <Select value={method} onValueChange={(v) => setMethod(v as AdminPaymentMethod)}>
                 <SelectTrigger id="pay-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+                  {ADMIN_PAYMENT_METHODS.map((m) => (
                     <SelectItem key={m} value={m}>
                       {PAYMENT_METHOD_LABELS[m]}
                     </SelectItem>

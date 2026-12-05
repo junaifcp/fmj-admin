@@ -57,6 +57,7 @@ import {
 import SourceBadge from "@/components/admin/employers/SourceBadge";
 import CvDropRowMenu from "@/components/admin/employers/CvDropRowMenu";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
+import { PAYMENT_METHOD_LABELS, paymentSourceLabel } from "@/components/admin/employers/paymentLabels";
 import { applicationStatusLabel } from "@/constants/applicationStatus";
 
 type ActionKind =
@@ -1036,6 +1037,8 @@ const EmployerDetail: React.FC = () => {
                       <TableRow>
                         <TableHead>Plan</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Source</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Paid</TableHead>
                       </TableRow>
@@ -1045,6 +1048,8 @@ const EmployerDetail: React.FC = () => {
                         <TableRow key={p._id}>
                           <TableCell>{p.plan ? (PLAN_LABELS as Record<string, string>)[p.plan] ?? p.plan : "—"}</TableCell>
                           <TableCell className="text-right">{rupees(p.amountPaise)}</TableCell>
+                          <TableCell className="text-sm">{PAYMENT_METHOD_LABELS[p.method] ?? p.method ?? "—"}</TableCell>
+                          <TableCell className="text-sm whitespace-nowrap">{paymentSourceLabel(p)}</TableCell>
                           <TableCell className="capitalize">{p.status ?? "—"}</TableCell>
                           <TableCell className="text-sm text-muted-foreground">{fmtDate(p.paidAt)}</TableCell>
                         </TableRow>

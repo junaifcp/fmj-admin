@@ -30,7 +30,7 @@ import { ReasonDialog } from "@/components/admin/recruiters/RecruiterBits";
 import { fmtDate, personName } from "@/components/admin/recruiters/recruiterFormat";
 import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
-import { PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, formatRupees } from "@/components/admin/employers/paymentLabels";
+import { PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, formatRupees, paymentSourceLabel } from "@/components/admin/employers/paymentLabels";
 import { CHANNEL_LABELS } from "@/components/admin/employers/employerLabels";
 import { PATHS, jobDetailPath } from "@/routes/paths";
 
@@ -341,6 +341,7 @@ const Payments: React.FC = () => {
                     <TableHead>Plan</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead>Method</TableHead>
+                    <TableHead>Source</TableHead>
                     <TableHead>Recorded by</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead />
@@ -349,7 +350,7 @@ const Payments: React.FC = () => {
                 <TableBody>
                   {rows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={10} className="text-center text-muted-foreground py-8">
                         No payments recorded {hasFilters ? "for these filters" : "in this range"}
                       </TableCell>
                     </TableRow>
@@ -374,8 +375,12 @@ const Payments: React.FC = () => {
                       <TableCell className="text-right font-medium">{formatRupees(p.amountPaise)}</TableCell>
                       <TableCell className="text-sm">
                         {PAYMENT_METHOD_LABELS[p.method] ?? p.method}
-                        {p.reference && <div className="text-xs text-muted-foreground">{p.reference}</div>}
+                        {/* A CRM payment's reference is its invoice number, already shown under Source. */}
+                        {p.reference && p.reference !== p.invoiceNumber && (
+                          <div className="text-xs text-muted-foreground">{p.reference}</div>
+                        )}
                       </TableCell>
+                      <TableCell className="text-sm whitespace-nowrap">{paymentSourceLabel(p)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{personName(p.recordedBy)}</TableCell>
                       <TableCell>
                         {p.status === "refunded" ? (
@@ -457,7 +462,7 @@ const Payments: React.FC = () => {
         title="Refund payment"
         description={
           refundFor
-            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed.`
+            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed. If a recruiter works this job in the CRM, it shows there as Refunded and can be invoiced again.`
             : ""
         }
         confirmLabel="Refund"

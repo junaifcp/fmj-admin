@@ -236,7 +236,11 @@ export interface EmployerWhatsappRow {
 
 /** Employer admin 10.1: one recorded (or refunded) payment. */
 export type PaidPlan = "smart_hire" | "hire_assist";
-export type PaymentMethod = "upi" | "bank" | "cash" | "card" | "other";
+/** "payment_link" comes only from a paid recruiter CRM invoice; admins record the others. */
+export type PaymentMethod = "upi" | "bank" | "cash" | "card" | "other" | "payment_link";
+export type AdminPaymentMethod = Exclude<PaymentMethod, "payment_link">;
+/** Who created the payment (recruiter CRM 1.5). Old rows read as "admin". */
+export type PaymentSource = "admin" | "crm_invoice";
 type PaymentPerson = { _id: string; email: string; name: string } | null;
 
 export interface EmployerPaymentRow {
@@ -256,6 +260,9 @@ export interface EmployerPaymentRow {
   refundedAt: string | null;
   refundReason: string | null;
   createdAt: string;
+  source?: PaymentSource;
+  /** The CRM invoice number (INV-0001) when source is "crm_invoice". */
+  invoiceNumber?: string | null;
 }
 
 // ---- Employer admin 7.1: Post-a-Job Funnel ----
@@ -401,7 +408,7 @@ export interface RecordPaymentInput {
   plan: PaidPlan;
   amountPaise: number;
   paidAt: string;
-  method: PaymentMethod;
+  method: AdminPaymentMethod;
   reference?: string;
   notes?: string;
 }

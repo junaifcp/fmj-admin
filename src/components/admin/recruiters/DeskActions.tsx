@@ -40,8 +40,8 @@ import { PLAN_LABELS, RESENDABLE_INVITES } from "./deskLabels";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Unknown error");
 
-/** Search active recruiters; calls onPick with the chosen one. */
-const RecruiterPicker: React.FC<{
+/** Search active recruiters; calls onPick with the chosen one (also used by the CRM Reassign dialog). */
+export const RecruiterPicker: React.FC<{
   value: RecruiterListRow | null;
   onPick: (r: RecruiterListRow) => void;
   excludeId?: string | null;

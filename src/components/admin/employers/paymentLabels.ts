@@ -1,5 +1,5 @@
 // Employer admin 10.2: labels and rupee/paise helpers for Paid Services.
-import type { PaidPlan, PaymentMethod } from "@/types/employerAdmin";
+import type { AdminPaymentMethod, EmployerPaymentRow, PaidPlan, PaymentMethod } from "@/types/employerAdmin";
 
 export const PAID_PLAN_LABELS: Record<PaidPlan, string> = {
   smart_hire: "Smart Hire",
@@ -12,7 +12,17 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
   card: "Card",
   other: "Other",
+  payment_link: "Payment link",
 };
+
+/** The methods an admin can record by hand (the backend refuses "payment_link"). */
+export const ADMIN_PAYMENT_METHODS: readonly AdminPaymentMethod[] = ["upi", "bank", "cash", "card", "other"];
+
+/** Recruiter CRM 4.1: "Admin", or "Payment link · INV-0001" for a paid CRM invoice. */
+export function paymentSourceLabel(p: Pick<EmployerPaymentRow, "source" | "invoiceNumber">): string {
+  if (p.source !== "crm_invoice") return "Admin";
+  return p.invoiceNumber ? `Payment link · ${p.invoiceNumber}` : "Payment link";
+}
 
 /** ₹1,999 style; whole rupees unless there are paise. */
 export const formatRupees = (paise: number) =>
