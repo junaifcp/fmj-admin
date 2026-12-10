@@ -64,7 +64,7 @@ const RecordPaymentDialog: React.FC<{
     paymentsAdminApi
       .prices()
       .then(setPrices)
-      .catch(() => setPrices({ smart_hire: 199900, hire_assist: 499900 }));
+      .catch(() => setPrices({ smart_hire: 199900, hire_assist: 500000 }));
     // Keyed on the job id so a new object for the same job doesn't reset the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fixedJob?._id, initialPlan]);

@@ -18,6 +18,27 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 /** The methods an admin can record by hand (the backend refuses "payment_link"). */
 export const ADMIN_PAYMENT_METHODS: readonly AdminPaymentMethod[] = ["upi", "bank", "cash", "card", "other"];
 
+/** Summary channel for payments with no employer (backend POSTING_COMPANY_CHANNEL, locked 53). */
+export const POSTING_COMPANY_CHANNEL = "posting_company";
+
+/**
+ * A revenue channel's label: the employer's first touch (`labels`), "Posting company"
+ * for a recruiter's posting company (no employer), "Not recorded" for unknown.
+ */
+export function paymentChannelLabel(channel: string, labels: Record<string, string>): string {
+  if (channel === POSTING_COMPANY_CHANNEL) return "Posting company (recruiter)";
+  return labels[channel] ?? (channel === "unknown" ? "Not recorded" : channel);
+}
+
+/** Locked 53: "Posting company · Sea View Resort" when the payment has no employer; else null. */
+export function postingCompanyLine(
+  p: Pick<EmployerPaymentRow, "employer" | "postingCompany" | "company" | "job">,
+): string | null {
+  if (p.employer || !p.postingCompany) return null;
+  const name = p.company?.name ?? p.job?.company ?? null;
+  return name ? `Posting company · ${name}` : "Posting company";
+}
+
 /** Recruiter CRM 4.1: "Admin", or "Payment link · INV-0001" for a paid CRM invoice. */
 export function paymentSourceLabel(p: Pick<EmployerPaymentRow, "source" | "invoiceNumber">): string {
   if (p.source !== "crm_invoice") return "Admin";

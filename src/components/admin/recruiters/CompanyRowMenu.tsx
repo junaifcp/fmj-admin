@@ -3,10 +3,11 @@
 // company's CV drop print poster (its employer's QR to the candidate app).
 // Recruiter CRM 4.1: when a recruiter owns the company in the CRM, Reassign… moves
 // it to another recruiter and Release… sends its unpaid jobs back to the Job desk.
+// Lead flow 7.1: View proof opens a lead's Paid-by-hand proof image in a new tab.
 // Toasts use sonner: it is the only toaster mounted in fmj-admin.
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, ClipboardCheck, Loader2, MoreHorizontal, QrCode, Undo2 } from "lucide-react";
+import { ArrowRightLeft, ClipboardCheck, FileImage, Loader2, MoreHorizontal, QrCode, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -36,11 +37,16 @@ const CompanyRowMenu: React.FC<{
   companyId: string;
   companyName: string;
   onReview: () => void;
-  /** The CRM owner; Reassign and Release show only when there is one. */
+  /**
+   * The CRM owner; Reassign and Release show only when there is one. Companies passes
+   * null for a recruiter's own posting company (locked 53: the API refuses both).
+   */
   crmOwner?: CrmCompanyOwner | null;
   /** Called after a reassign or release, to reload the list. */
   onCrmChanged?: () => void;
-}> = ({ companyId, companyName, onReview, crmOwner, onCrmChanged }) => {
+  /** The lead id when its Paid step has a proof image (Paid by hand); shows View proof. */
+  proofLeadId?: string | null;
+}> = ({ companyId, companyName, onReview, crmOwner, onCrmChanged, proofLeadId }) => {
   const [preparing, setPreparing] = useState(false);
   const [mode, setMode] = useState<"reassign" | "release" | null>(null);
   const [picked, setPicked] = useState<RecruiterListRow | null>(null);
@@ -57,6 +63,31 @@ const CompanyRowMenu: React.FC<{
       toast.success("CV drop poster downloaded", notes.length ? { description: notes.join(" ") } : undefined);
     } catch (e) {
       toast.error(failureMessage(e));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  /**
+   * The proof is private, so it comes as a blob with the admin's token. The tab opens
+   * first, inside the click, so pop-up blockers allow it; it gets the image when it lands.
+   */
+  const viewProof = async () => {
+    if (!proofLeadId) return;
+    const tab = window.open("", "_blank");
+    setPreparing(true);
+    try {
+      const blob = await crmAdminApi.leadProof(proofLeadId);
+      const url = URL.createObjectURL(blob);
+      if (tab && !tab.closed) tab.location.href = url;
+      else window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      tab?.close();
+      const status = (e as { status?: number })?.status;
+      toast.error("Could not open the proof", {
+        description: status === 404 ? "This lead has no proof image." : "Try again.",
+      });
     } finally {
       setPreparing(false);
     }
@@ -112,6 +143,12 @@ const CompanyRowMenu: React.FC<{
             <QrCode className="mr-2 h-4 w-4" />
             Download CV drop
           </DropdownMenuItem>
+          {proofLeadId && (
+            <DropdownMenuItem disabled={preparing} onSelect={() => void viewProof()}>
+              <FileImage className="mr-2 h-4 w-4" />
+              View proof
+            </DropdownMenuItem>
+          )}
           {crmOwner && (
             <>
               <DropdownMenuSeparator />

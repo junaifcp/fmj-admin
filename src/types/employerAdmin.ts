@@ -245,7 +245,12 @@ type PaymentPerson = { _id: string; email: string; name: string } | null;
 
 export interface EmployerPaymentRow {
   _id: string;
+  /** Null for a recruiter's posting company (no employer account, recruiter CRM locked 53). */
   employer: PaymentPerson;
+  /** The payment's company (older rows: the job's company). */
+  company?: { _id: string; name: string | null } | null;
+  /** True when there is no employer: a company a recruiter created and posts for. */
+  postingCompany?: boolean;
   job: { _id: string; title: string; company: string | null; fulfillmentPlan: string } | null;
   plan: PaidPlan;
   amountPaise: number;

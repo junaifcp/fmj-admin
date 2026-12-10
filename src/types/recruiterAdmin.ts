@@ -254,6 +254,51 @@ export interface CompanyListRow {
   createdAt: string;
   /** Recruiter CRM 4.1: the recruiter who owns the company in the CRM; null when nobody does. */
   crmOwner?: CrmCompanyOwner | null;
+  /** Lead flow 7.1: the company's live lead (CRM rows only); null when there is none. */
+  lead?: CrmLeadSummary | null;
+}
+
+/** Lead flow 7.1: a company's live CRM lead, as Hiring → Companies shows it. */
+export interface CrmLeadSummary {
+  id: string;
+  stage: "open" | "closed";
+  /** The step key (lead-flow.md), e.g. "plan_presented". */
+  step: string;
+  stepLabel: string;
+  /** Paid by hand with a proof image (GET /admin/crm/leads/:id/proof). */
+  hasProof: boolean;
+}
+
+/** Lead flow 7.1: GET /admin/crm/job-seeker-leads — a lead closed as Job seeker. */
+export interface JobSeekerLead {
+  leadId: string;
+  companyId: string;
+  companyName: string;
+  contact: {
+    name: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    phoneMasked: string | null;
+  };
+  recruiter: { id: string; name: string };
+  /** The recruiter's note on the Job seeker step. */
+  note: string | null;
+  closedAt: string | null;
+  handledAt: string | null;
+}
+
+export interface JobSeekerLeadList {
+  items: JobSeekerLead[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/** POST /admin/crm/job-seeker-leads/:leadId/handled */
+export interface JobSeekerHandledResult {
+  leadId: string;
+  companyId: string;
+  handledAt: string;
 }
 
 /** Recruiter CRM 4.1: the active CRM claim on a company. */

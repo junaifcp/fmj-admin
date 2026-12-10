@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import {
   LayoutDashboard,
@@ -32,6 +33,7 @@ import {
   Inbox,
   Globe,
   IndianRupee,
+  UserRoundSearch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,12 +41,18 @@ import { cn } from "@/lib/utils";
 import { clearTokenCache } from "@/utils/auth";
 import { useImprovedAuth } from "@/context/ImprovedAuthContext";
 import { PATHS } from "@/routes/paths";
+import { crmAdminApi } from "@/api/crmAdmin";
+import { jobSeekerKeys, navCountText } from "@/components/admin/recruiters/leadFormat";
 
 interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
+  /** A count pill after the name (e.g. "3", "99+"); hidden when null. */
+  badge?: string | null;
+  /** Screen-reader words for the count, e.g. "3 to hand over". */
+  badgeLabel?: string;
 }
 
 interface CollapsibleNavSection {
@@ -58,6 +66,17 @@ const AdminLayout: React.FC = () => {
   const location = useLocation();
   const { user } = useAdminAuth();
   const { signOut } = useImprovedAuth();
+
+  // Lead flow 7.1: the Job seeker hand-overs still to do (one row is enough for the total).
+  // No retry: before the backend ships the route answers 404 and the count just stays hidden.
+  const handovers = useQuery({
+    queryKey: jobSeekerKeys.count,
+    queryFn: () => crmAdminApi.jobSeekerLeads({ handled: false, page: 1, limit: 1 }),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    retry: false,
+  });
+  const handoverCount = handovers.data?.total ?? 0;
 
   const candidateItems: NavItem[] = [
     {
@@ -181,6 +200,14 @@ const AdminLayout: React.FC = () => {
       href: PATHS.ADMIN.HIRING.APPLICATIONS,
       icon: PieChart,
       exact: true,
+    },
+    {
+      name: "Job seeker hand-overs",
+      href: PATHS.ADMIN.HIRING.JOB_SEEKER_HANDOVERS,
+      icon: UserRoundSearch,
+      exact: true,
+      badge: navCountText(handoverCount),
+      badgeLabel: `${handoverCount} to hand over`,
     },
     {
       name: "Activity Log",
@@ -455,7 +482,15 @@ const AdminLayout: React.FC = () => {
                           )}
                         >
                           <item.icon className="h-3.5 w-3.5" />
-                          <span>{item.name}</span>
+                          <span className={item.badge ? "flex-1" : undefined}>{item.name}</span>
+                          {item.badge && (
+                            <span
+                              className="min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-xs font-semibold leading-5 text-white"
+                              aria-label={item.badgeLabel}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
                         </Link>
                       );
                     })}
