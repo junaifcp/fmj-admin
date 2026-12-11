@@ -411,7 +411,20 @@ export interface AdminJobRow {
   publicUrl: string | null;
   /** Job tags 2.2. */
   tags: AdminJobTag[];
+  /** External apply jobs 2.1: where candidates apply (the URL itself is detail-only). */
+  applyMode: AdminApplyMode;
+  /** 2.1: hidden from Google (noindex). */
+  noindex: boolean;
   createdAt: string;
+}
+
+/** External apply jobs 2.1: "external" = Apply goes to the job's outside site. */
+export type AdminApplyMode = "external" | "onsite";
+
+/** PUT /admin/jobs/:id/apply-settings body and result. */
+export interface AdminJobApplySettings {
+  applyUrl: string | null;
+  noindex: boolean;
 }
 
 export interface AdminJobsResult extends Paged<AdminJobRow> {
@@ -434,6 +447,10 @@ export interface AdminJobFilters {
   minApplications?: string;
   /** Job tags 2.2: one tag id. */
   tagId?: string;
+  /** External apply jobs 2.1. */
+  applyMode?: AdminApplyMode;
+  /** 2.1: "1" hidden from Google, "0" indexed. */
+  noindex?: "1" | "0";
 }
 
 type PopulatedPerson = { _id: string; email: string; firstName?: string; lastName?: string; role?: string };
@@ -459,6 +476,11 @@ export interface AdminJobDetail {
   moderation: JobModeration;
   /** Job tags 2.2. */
   tags: AdminJobTag[];
+  /** External apply jobs 2.1: the outside site candidates apply on; null = on FitMyJob. */
+  applyUrl?: string | null;
+  noindex?: boolean;
+  applySettingsUpdatedAt?: string | null;
+  applySettingsUpdatedBy?: { _id: string; name: string } | null;
   history: AdminActivityRow[];
   createdAt: string;
 }

@@ -49,6 +49,8 @@ const SOURCE_LABELS: Record<string, string> = {
   "recruiter-search": "Find candidates",
   // Employer career page 8.4: applied from /careers/{slug}/jobs/{code}.
   "career-page": "Career page",
+  // External apply jobs 2.1: clicked Apply and went to the job's outside site (no resume).
+  "external-apply": "Company site (redirect)",
 };
 
 // Employer admin 4.1: recruiter pipelines, employer pipelines (unclaimed employer jobs), or both.

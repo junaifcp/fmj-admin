@@ -52,6 +52,7 @@ import { PersonLink } from "@/components/admin/jobPipeline/JobDetailsPanel";
 import { jobDetailPath } from "@/routes/paths";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BulkTagBar, JobTagBadges } from "@/components/admin/recruiters/JobTags";
+import { JobApplyBadges } from "@/components/admin/recruiters/JobApplySettings";
 import { useJobTagOptions } from "@/components/admin/recruiters/jobTagOptions";
 
 type Tab = "flagged" | "removed" | "all";
@@ -78,6 +79,9 @@ const FILTER_KEYS = [
   "companyId",
   // Job tags 2.2: one tag id.
   "tagId",
+  // External apply jobs 2.1.
+  "applyMode",
+  "noindex",
 ] as const;
 
 const SELECTS: { key: (typeof FILTER_KEYS)[number]; label: string; options: [string, string][] }[] = [
@@ -94,6 +98,9 @@ const SELECTS: { key: (typeof FILTER_KEYS)[number]; label: string; options: [str
     options: [["pending", "Company pending"], ["verified", "Company verified"], ["rejected", "Company rejected"]],
   },
   { key: "posterStatus", label: "Poster", options: [["ready", "Poster ready"], ["pending", "Poster pending"], ["failed", "Poster failed"]] },
+  // External apply jobs 2.1: where candidates apply, and Google indexing.
+  { key: "applyMode", label: "Apply", options: [["external", "Company site"], ["onsite", "FitMyJob"]] },
+  { key: "noindex", label: "Google", options: [["1", "Hidden"], ["0", "Indexed"]] },
 ];
 
 const JobsPage: React.FC = () => {
@@ -447,6 +454,7 @@ const JobsPage: React.FC = () => {
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </a>
                             )}
+                            <JobApplyBadges applyMode={j.applyMode} noindex={j.noindex} />
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {[j.city, j.type].filter(Boolean).join(" · ") || "—"}

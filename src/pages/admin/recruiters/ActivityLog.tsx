@@ -39,6 +39,8 @@ const ACTION_LABELS: Record<string, string> = {
   // Job tags 2.2
   "job.tags_set": "Edited job tags",
   "job.tags_bulk": "Changed job tags (bulk)",
+  // External apply jobs 2.1
+  "job.apply_settings": "Changed job apply link / indexing",
   // Admin job pipeline 2.1 / 2.2
   "job.candidate_decision": "Decided on a candidate",
   "job.candidate_remark": "Remark on a candidate",
