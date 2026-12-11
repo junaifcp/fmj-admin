@@ -63,10 +63,13 @@ import {
   MIN_REASON,
   fmtDate,
   fmtDateTime,
+  isOwnCrmClaim,
   personName,
 } from "@/components/admin/recruiters/recruiterFormat";
 import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import CompanyRowMenu from "@/components/admin/recruiters/CompanyRowMenu";
+import { LEAD_TONE_CLASSES, leadChip } from "@/components/admin/recruiters/leadFormat";
+import { Badge } from "@/components/ui/badge";
 
 type Tab = CompanyVerification | "all";
 const TABS: { value: Tab; label: string }[] = [
@@ -114,18 +117,40 @@ const OwnerCell: React.FC<{ id?: string; name?: string; email?: string; role?: s
   );
 };
 
-/** Recruiter CRM 4.1: the recruiter who owns the company in the CRM, and since when. */
-const CrmOwnerCell: React.FC<{ owner?: CompanyListRow["crmOwner"] }> = ({ owner }) =>
+/**
+ * Recruiter CRM 4.1: the recruiter who owns the company in the CRM, and since when.
+ * Locked 53: "· own" when it is the recruiter's own posting company.
+ */
+const CrmOwnerCell: React.FC<{ owner?: CompanyListRow["crmOwner"]; own?: boolean }> = ({ owner, own }) =>
   owner ? (
     <div className="text-sm">
       <OwnerLink id={owner.recruiterUserId} role="recruiter">
         {owner.name}
       </OwnerLink>
-      {owner.takenAt && <div className="text-xs text-muted-foreground">Since {fmtDate(owner.takenAt)}</div>}
+      {own && <span className="text-muted-foreground"> · own</span>}
+      {owner.takenAt && (
+        <div className="text-xs text-muted-foreground">
+          {own ? "Posting company since" : "Since"} {fmtDate(owner.takenAt)}
+        </div>
+      )}
     </div>
   ) : (
     <span className="text-sm text-muted-foreground">—</span>
   );
+
+/** Lead flow 7.1: the company's CRM lead, a step chip over its stage; "—" outside the CRM. */
+const LeadCell: React.FC<{ lead?: CompanyListRow["lead"] }> = ({ lead }) => {
+  const chip = leadChip(lead);
+  if (!chip) return <span className="text-sm text-muted-foreground">—</span>;
+  return (
+    <div className="space-y-0.5">
+      <Badge variant="outline" className={`whitespace-nowrap font-medium ${LEAD_TONE_CLASSES[chip.tone]}`}>
+        {chip.label}
+      </Badge>
+      <div className="text-xs text-muted-foreground">{chip.stage}</div>
+    </div>
+  );
+};
 
 const SummaryList: React.FC<{ title: string; rows: CompanySummary[]; empty: string }> = ({
   title,
@@ -373,6 +398,7 @@ const CompaniesPage: React.FC = () => {
                       <TableHead>Ref</TableHead>
                       <TableHead>Owner</TableHead>
                       <TableHead>Recruiter</TableHead>
+                      <TableHead>Lead</TableHead>
                       <TableHead>City</TableHead>
                       <TableHead className="text-right">Jobs</TableHead>
                       <TableHead>Created</TableHead>
@@ -383,7 +409,7 @@ const CompaniesPage: React.FC = () => {
                   <TableBody>
                     {rows.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                        <TableCell colSpan={10} className="text-center text-muted-foreground py-8">
                           {tab === "pending" && !search ? "Nothing waiting for review" : "No companies found"}
                         </TableCell>
                       </TableRow>
@@ -413,7 +439,10 @@ const CompaniesPage: React.FC = () => {
                           />
                         </TableCell>
                         <TableCell>
-                          <CrmOwnerCell owner={c.crmOwner} />
+                          <CrmOwnerCell owner={c.crmOwner} own={isOwnCrmClaim(c)} />
+                        </TableCell>
+                        <TableCell>
+                          <LeadCell lead={c.lead} />
                         </TableCell>
                         <TableCell className="text-sm">{c.location?.city || "—"}</TableCell>
                         <TableCell className="text-right">{c.jobCount}</TableCell>
@@ -429,8 +458,11 @@ const CompaniesPage: React.FC = () => {
                             companyId={c._id}
                             companyName={c.name}
                             onReview={() => setOpenId(c._id)}
-                            crmOwner={c.crmOwner}
+                            // Locked 53: no Reassign / Release on a recruiter's own posting company (API 409).
+                            crmOwner={isOwnCrmClaim(c) ? null : c.crmOwner}
                             onCrmChanged={() => setReloadKey((k) => k + 1)}
+                            // Lead flow 7.1: View proof for a lead paid by hand (own claims too).
+                            proofLeadId={c.lead?.hasProof ? c.lead.id : null}
                           />
                         </TableCell>
                       </TableRow>

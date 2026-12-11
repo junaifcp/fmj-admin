@@ -15,6 +15,8 @@ export const JOB_ACTION_LABELS: Record<string, string> = {
   "job.poster_regenerate": "Poster regenerated",
   "job.tags_set": "Tags edited",
   "job.tags_bulk": "Tags changed in bulk",
+  // External apply jobs 2.1
+  "job.apply_settings": "Apply link or Google indexing changed",
   // Admin job pipeline 2.1 / 2.2
   "job.candidate_decision": "Candidate decision by FitMyJob",
   "job.candidate_remark": "Candidate remark by FitMyJob",

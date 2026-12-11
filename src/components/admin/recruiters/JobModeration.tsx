@@ -18,6 +18,7 @@ import { adminJobsApi } from "@/api/adminJobs";
 import type { AdminJobTag, JobModerationStatus } from "@/types/recruiterAdmin";
 import { ReasonDialog } from "./RecruiterBits";
 import { EditJobTagsDialog } from "./JobTags";
+import { EditJobApplySettingsDialog } from "./JobApplySettings";
 import {
   AUTO_FLAG_LABELS,
   JOB_ACTIONS,
@@ -60,6 +61,7 @@ export const AutoFlagChips: React.FC<{ flags: string[] }> = ({ flags }) => {
  * Row menu with every moderation action, each behind a confirm dialog.
  * Job tags 2.2: pass `tags` (the job's tags) to add "Edit tags…"; callers that
  * don't (Recruiter Detail) keep the menu as it was.
+ * External apply jobs 2.1: "Apply link & indexing…" is on every job's menu.
  */
 export const JobActionsMenu: React.FC<{
   jobId: string;
@@ -73,6 +75,7 @@ export const JobActionsMenu: React.FC<{
 }> = ({ jobId, jobTitle, status, moderationStatus, posterStatus, onDone, triggerLabel, tags }) => {
   const [pending, setPending] = useState<ActionKey | null>(null);
   const [editingTags, setEditingTags] = useState(false);
+  const [editingApply, setEditingApply] = useState(false);
   const actions = availableJobActions({ status, moderationStatus, posterStatus });
   const cfg = pending ? JOB_ACTIONS[pending] : null;
 
@@ -103,12 +106,9 @@ export const JobActionsMenu: React.FC<{
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-          {tags && (
-            <>
-              <DropdownMenuItem onSelect={() => setEditingTags(true)}>Edit tags…</DropdownMenuItem>
-              {actions.length > 0 && <DropdownMenuSeparator />}
-            </>
-          )}
+          {tags && <DropdownMenuItem onSelect={() => setEditingTags(true)}>Edit tags…</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => setEditingApply(true)}>Apply link & indexing…</DropdownMenuItem>
+          {actions.length > 0 && <DropdownMenuSeparator />}
           {actions.map((a, i) => (
             <React.Fragment key={a}>
               {a === "poster" && i > 0 && <DropdownMenuSeparator />}
@@ -138,6 +138,13 @@ export const JobActionsMenu: React.FC<{
           onConfirm={run}
         />
       )}
+      <EditJobApplySettingsDialog
+        open={editingApply}
+        jobId={jobId}
+        jobTitle={jobTitle}
+        onClose={() => setEditingApply(false)}
+        onSaved={onDone}
+      />
       {tags && (
         <EditJobTagsDialog
           open={editingTags}

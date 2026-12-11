@@ -113,6 +113,33 @@ export const JobDetailsBody: React.FC<{ detail: AdminJobDetail }> = ({ detail })
           <div className="text-xs text-muted-foreground">Returns "not found" while removed</div>
         )}
       </dd>
+      {/* External apply jobs 2.1: set from the actions menu, "Apply link & indexing…". */}
+      <dt className="text-muted-foreground">Apply</dt>
+      <dd className="col-span-2 break-all">
+        {detail.applyUrl ? (
+          <a
+            href={detail.applyUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-primary hover:underline inline-flex items-center gap-1"
+          >
+            {detail.applyUrl}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        ) : (
+          "On FitMyJob"
+        )}
+      </dd>
+      <dt className="text-muted-foreground">Google</dt>
+      <dd className="col-span-2">
+        {detail.noindex ? "Hidden (noindex)" : "Indexed when active"}
+        {detail.applySettingsUpdatedAt && (
+          <div className="text-xs text-muted-foreground">
+            Apply settings changed {fmtDateTime(detail.applySettingsUpdatedAt)}
+            {detail.applySettingsUpdatedBy?.name ? ` by ${detail.applySettingsUpdatedBy.name}` : ""}
+          </div>
+        )}
+      </dd>
     </dl>
 
     {detail.skills && detail.skills.length > 0 && (

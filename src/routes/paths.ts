@@ -57,6 +57,8 @@ export const PATHS = {
       APPLICATIONS: "/admin/hiring/applications",
       /** Activity log. ?actorId=, ?action=, ?targetType=, ?targetId= */
       ACTIVITY: "/admin/hiring/activity",
+      /** Lead flow 7.1: leads closed as Job seeker. ?tab=open|handled, ?page= */
+      JOB_SEEKER_HANDOVERS: "/admin/hiring/job-seeker-handovers",
     },
     RESUMES: "/admin/resumes",
     PLANS: "/admin/plans",

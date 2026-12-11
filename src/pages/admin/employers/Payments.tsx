@@ -30,7 +30,14 @@ import { ReasonDialog } from "@/components/admin/recruiters/RecruiterBits";
 import { fmtDate, personName } from "@/components/admin/recruiters/recruiterFormat";
 import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
-import { PAID_PLAN_LABELS, PAYMENT_METHOD_LABELS, formatRupees, paymentSourceLabel } from "@/components/admin/employers/paymentLabels";
+import {
+  PAID_PLAN_LABELS,
+  PAYMENT_METHOD_LABELS,
+  formatRupees,
+  paymentChannelLabel,
+  paymentSourceLabel,
+  postingCompanyLine,
+} from "@/components/admin/employers/paymentLabels";
 import { CHANNEL_LABELS } from "@/components/admin/employers/employerLabels";
 import { PATHS, jobDetailPath } from "@/routes/paths";
 
@@ -238,7 +245,7 @@ const Payments: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle>By plan and channel</CardTitle>
-            <CardDescription>Channel is the employer's first touch</CardDescription>
+            <CardDescription>Channel is the employer's first touch; a recruiter's posting company has no employer</CardDescription>
           </CardHeader>
           <CardContent>
             {showSkeleton ? (
@@ -256,7 +263,7 @@ const Payments: React.FC = () => {
                   {summary.byChannel.map((c) => (
                     <TableRow key={c.channel}>
                       <TableCell className="text-muted-foreground">
-                        {CHANNEL_LABELS[c.channel] ?? (c.channel === "unknown" ? "Not recorded" : c.channel)}
+                        {paymentChannelLabel(c.channel, CHANNEL_LABELS)}
                       </TableCell>
                       <TableCell className="text-right">{c.count}</TableCell>
                       <TableCell className="text-right">{formatRupees(c.revenuePaise)}</TableCell>
@@ -368,7 +375,8 @@ const Payments: React.FC = () => {
                             {p.employer.name || p.employer.email}
                           </OwnerLink>
                         ) : (
-                          "—"
+                          // Recruiter CRM locked 53: a recruiter's posting company has no employer.
+                          <span className="text-muted-foreground">{postingCompanyLine(p) ?? "—"}</span>
                         )}
                       </TableCell>
                       <TableCell>{PAID_PLAN_LABELS[p.plan] ?? p.plan}</TableCell>

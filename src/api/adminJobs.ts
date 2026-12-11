@@ -4,6 +4,7 @@ import { createApiClient } from "./apiClient";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
 import { apiBaseUrl } from "@/config/env";
 import type {
+  AdminJobApplySettings,
   AdminJobDetail,
   AdminJobFilters,
   AdminJobTag,
@@ -45,6 +46,18 @@ export const adminJobsApi = {
   /** Job tags 2.2: replace one job's tags (an empty list clears them). */
   async setTags(id: string, tagIds: string[]): Promise<{ jobId: string; tags: AdminJobTag[] }> {
     const res = await client.put(`/${encodeURIComponent(id)}/tags`, { tagIds });
+    return res.data.data;
+  },
+
+  /**
+   * External apply jobs 2.1: set or clear the Apply URL (null clears it) and
+   * "Hide from Google". Both are always sent (docs/external-apply-jobs/api-contract.md).
+   */
+  async setApplySettings(
+    id: string,
+    body: AdminJobApplySettings,
+  ): Promise<AdminJobApplySettings & { _id: string; applySettingsUpdatedAt: string }> {
+    const res = await client.put(`/${encodeURIComponent(id)}/apply-settings`, body);
     return res.data.data;
   },
 
