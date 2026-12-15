@@ -268,6 +268,9 @@ export interface EmployerPaymentRow {
   source?: PaymentSource;
   /** The CRM invoice number (INV-0001) when source is "crm_invoice". */
   invoiceNumber?: string | null;
+  /** Cashfree order (CFPay_…) and transaction ids when paid by a Cashfree payment link. */
+  gatewayOrderId?: string | null;
+  gatewayPaymentId?: string | null;
 }
 
 // ---- Employer admin 7.1: Post-a-Job Funnel ----

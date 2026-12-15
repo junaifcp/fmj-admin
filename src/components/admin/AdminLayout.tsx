@@ -34,6 +34,7 @@ import {
   Globe,
   IndianRupee,
   UserRoundSearch,
+  Megaphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -234,6 +235,12 @@ const AdminLayout: React.FC = () => {
       name: "Business Data",
       href: "/admin/management/business-data",
       icon: Building,
+      exact: true,
+    },
+    {
+      name: "Employer leads",
+      href: "/admin/management/employer-leads",
+      icon: Megaphone,
       exact: true,
     },
     {
