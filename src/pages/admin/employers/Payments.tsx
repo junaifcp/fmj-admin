@@ -387,6 +387,18 @@ const Payments: React.FC = () => {
                         {p.reference && p.reference !== p.invoiceNumber && (
                           <div className="text-xs text-muted-foreground">{p.reference}</div>
                         )}
+                        {/* Cashfree payment link: the order id finds it in the Cashfree dashboard. */}
+                        {p.gatewayOrderId && (
+                          <div
+                            className="text-xs text-muted-foreground"
+                            title={[`Cashfree order ${p.gatewayOrderId}`, p.gatewayPaymentId && `Transaction ${p.gatewayPaymentId}`]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          >
+                            <div>Cashfree</div>
+                            <div className="font-mono text-[11px] whitespace-nowrap">{p.gatewayOrderId}</div>
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-sm whitespace-nowrap">{paymentSourceLabel(p)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{personName(p.recordedBy)}</TableCell>
@@ -470,7 +482,11 @@ const Payments: React.FC = () => {
         title="Refund payment"
         description={
           refundFor
-            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed. If a recruiter works this job in the CRM, it shows there as Refunded and can be invoiced again.`
+            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed. If a recruiter works this job in the CRM, it shows there as Refunded and can be invoiced again.${
+                refundFor.gatewayOrderId
+                  ? ` This only records the refund: return the money in the Cashfree dashboard (order ${refundFor.gatewayOrderId}).`
+                  : ""
+              }`
             : ""
         }
         confirmLabel="Refund"

@@ -50,6 +50,10 @@ const ACTION_LABELS: Record<string, string> = {
   "jobdesk.set_plan": "Set job desk plan",
   "employer_share.revoke": "Revoked employer invite",
   "employer_share.resend": "Resent employer invite",
+  // Meta employer leads 1.1
+  "employer_ad_leads.import": "Imported Meta employer leads",
+  "employer_ad_leads.remove": "Removed employer lead",
+  "employer_ad_leads.release": "Released employer lead",
 };
 
 /** Prefix groups (the backend accepts a prefix or an exact action). */
@@ -60,6 +64,7 @@ const ACTION_GROUPS: [string, string][] = [
   ["job", "Jobs"],
   ["jobdesk", "Job desk"],
   ["employer_share", "Employer invites"],
+  ["employer_ad_leads", "Employer leads"],
 ];
 
 const TARGET_TYPES: [string, string][] = [
@@ -72,6 +77,8 @@ const TARGET_TYPES: [string, string][] = [
   ["cvDrop", "CV drop"],
   ["careerPage", "Career page"],
   ["payment", "Payment"],
+  ["employerAdLead", "Employer lead"],
+  ["employerAdLeadBatch", "Employer leads upload"],
 ];
 
 const R = PATHS.ADMIN.RECRUITERS_ADMIN;
@@ -97,6 +104,10 @@ function targetHref(row: AdminActivityRow): string | null {
       return null;
     case "employerShare":
       return R.EMPLOYER_INVITES;
+    case "employerAdLead":
+      return `${PATHS.ADMIN.MANAGEMENT.EMPLOYER_LEADS}?lead=${id}`;
+    case "employerAdLeadBatch":
+      return `${PATHS.ADMIN.MANAGEMENT.EMPLOYER_LEADS}?batch=${id}`;
     default:
       return null;
   }
