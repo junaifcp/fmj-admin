@@ -59,6 +59,7 @@ const EmployersCvDrops = lazyWithReload(() => import("@/pages/admin/employers/Cv
 const EmployersCareerPages = lazyWithReload(() => import("@/pages/admin/employers/CareerPages"));
 const EmployersWhatsapp = lazyWithReload(() => import("@/pages/admin/employers/Whatsapp"));
 const EmployersPayments = lazyWithReload(() => import("@/pages/admin/employers/Payments"));
+const EmployersCrmPaymentDetails = lazyWithReload(() => import("@/pages/admin/employers/CrmPaymentDetails"));
 const BusinessDataPage = lazyWithReload(
   () => import("@/pages/admin/management/BusinessData")
 );
@@ -172,6 +173,10 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "employers/payments",
       element: EmployersPayments,
+    },
+    {
+      path: "employers/payment-details",
+      element: EmployersCrmPaymentDetails,
     },
     {
       path: "employers",

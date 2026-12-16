@@ -33,6 +33,7 @@ import {
   Inbox,
   Globe,
   IndianRupee,
+  Landmark,
   UserRoundSearch,
   Megaphone,
 } from "lucide-react";
@@ -160,6 +161,13 @@ const AdminLayout: React.FC = () => {
       name: "Paid Services",
       href: PATHS.ADMIN.EMPLOYERS_ADMIN.PAYMENTS,
       icon: IndianRupee,
+      exact: true,
+    },
+    {
+      // Locked 82: FitMyJob's bank / UPI / QR on every recruiter CRM invoice.
+      name: "CRM Payment Details",
+      href: PATHS.ADMIN.EMPLOYERS_ADMIN.CRM_PAYMENT_DETAILS,
+      icon: Landmark,
       exact: true,
     },
     {

@@ -265,7 +265,7 @@ export interface CrmLeadSummary {
   /** The step key (lead-flow.md), e.g. "plan_presented". */
   step: string;
   stepLabel: string;
-  /** Paid by hand with a proof image (GET /admin/crm/leads/:id/proof). */
+  /** Converted with a payment proof image (Mark as paid, locked 82; GET /admin/crm/leads/:id/proof). */
   hasProof: boolean;
 }
 

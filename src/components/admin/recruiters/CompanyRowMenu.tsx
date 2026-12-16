@@ -3,7 +3,8 @@
 // company's CV drop print poster (its employer's QR to the candidate app).
 // Recruiter CRM 4.1: when a recruiter owns the company in the CRM, Reassign… moves
 // it to another recruiter and Release… sends its unpaid jobs back to the Job desk.
-// Lead flow 7.1: View proof opens a lead's Paid-by-hand proof image in a new tab.
+// Lead flow 7.1: View proof opens a lead's payment proof image in a new tab (since locked 82
+// it is the proof the recruiter attached on Mark as paid).
 // Toasts use sonner: it is the only toaster mounted in fmj-admin.
 import React, { useState } from "react";
 import { toast } from "sonner";
@@ -44,7 +45,7 @@ const CompanyRowMenu: React.FC<{
   crmOwner?: CrmCompanyOwner | null;
   /** Called after a reassign or release, to reload the list. */
   onCrmChanged?: () => void;
-  /** The lead id when its Paid step has a proof image (Paid by hand); shows View proof. */
+  /** The lead id when its payment has a proof image; shows View proof. */
   proofLeadId?: string | null;
 }> = ({ companyId, companyName, onReview, crmOwner, onCrmChanged, proofLeadId }) => {
   const [preparing, setPreparing] = useState(false);

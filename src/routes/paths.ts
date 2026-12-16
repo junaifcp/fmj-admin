@@ -42,6 +42,8 @@ export const PATHS = {
       WHATSAPP: "/admin/employers/whatsapp",
       /** Paid Services (10.2). ?status&plan&method&employerId */
       PAYMENTS: "/admin/employers/payments",
+      /** Recruiter CRM locked 82: FitMyJob's pay-to details (bank, UPI, QR) on CRM invoices. */
+      CRM_PAYMENT_DETAILS: "/admin/employers/payment-details",
       /** Job desk (moved from Recruiters in 4.1). ?tab=unclaimed|assigned|closed, ?recruiterId= */
       JOB_DESK: "/admin/employers/job-desk",
     },

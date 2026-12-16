@@ -12,11 +12,15 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
   card: "Card",
   other: "Other",
+  // Older CRM rows only: the Cashfree payment link was retired on 2026-12-15 (locked 82).
   payment_link: "Payment link",
 };
 
 /** The methods an admin can record by hand (the backend refuses "payment_link"). */
 export const ADMIN_PAYMENT_METHODS: readonly AdminPaymentMethod[] = ["upi", "bank", "cash", "card", "other"];
+
+/** The Method filter: every method still in use (no "Payment link" since locked 82). */
+export const FILTER_PAYMENT_METHODS: readonly AdminPaymentMethod[] = ADMIN_PAYMENT_METHODS;
 
 /** Summary channel for payments with no employer (backend POSTING_COMPANY_CHANNEL, locked 53). */
 export const POSTING_COMPANY_CHANNEL = "posting_company";
@@ -39,10 +43,13 @@ export function postingCompanyLine(
   return name ? `Posting company · ${name}` : "Posting company";
 }
 
-/** Recruiter CRM 4.1: "Admin", or "Payment link · INV-0001" for a paid CRM invoice. */
+/**
+ * "Admin" (Record payment), or "Recruiter invoice · INV-0001" for a CRM invoice the
+ * recruiter marked paid (locked 82; older rows were paid by a payment link).
+ */
 export function paymentSourceLabel(p: Pick<EmployerPaymentRow, "source" | "invoiceNumber">): string {
   if (p.source !== "crm_invoice") return "Admin";
-  return p.invoiceNumber ? `Payment link · ${p.invoiceNumber}` : "Payment link";
+  return p.invoiceNumber ? `Recruiter invoice · ${p.invoiceNumber}` : "Recruiter invoice";
 }
 
 /** ₹1,999 style; whole rupees unless there are paise. */
