@@ -15,7 +15,7 @@ test("lead chip: label from the server, tone by step, stage words", () => {
     tone: "green",
     stage: "Closed",
   });
-  assert.equal(leadChip({ stage: "open", step: "link_sent", stepLabel: "Link sent" })?.tone, "orange");
+  assert.equal(leadChip({ stage: "open", step: "link_sent", stepLabel: "Invoice sent" })?.tone, "orange");
   assert.equal(leadChip({ stage: "open", step: "follow_up", stepLabel: "Follow up" })?.tone, "amber");
 });
 

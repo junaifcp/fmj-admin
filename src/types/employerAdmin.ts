@@ -268,9 +268,28 @@ export interface EmployerPaymentRow {
   source?: PaymentSource;
   /** The CRM invoice number (INV-0001) when source is "crm_invoice". */
   invoiceNumber?: string | null;
-  /** Cashfree order (CFPay_…) and transaction ids when paid by a Cashfree payment link. */
+  /** Older rows only: Cashfree order (CFPay_…) and transaction ids of a payment link. */
   gatewayOrderId?: string | null;
   gatewayPaymentId?: string | null;
+  /** Locked 82: the recruiter attached a payment proof on Mark as paid (GET /admin/payments/:id/proof). */
+  hasProof?: boolean;
+}
+
+/**
+ * Recruiter CRM locked 82 (owner 2026-12-15): FitMyJob's pay-to details on every CRM
+ * invoice. GET/PUT /api/admin/crm/payment-details; the QR image is private
+ * (GET/POST/DELETE …/payment-details/qr).
+ */
+export interface CrmPaymentDetails {
+  accountName: string | null;
+  bankName: string | null;
+  accountNumber: string | null;
+  ifsc: string | null;
+  upiId: string | null;
+  hasQr: boolean;
+  /** A full bank account or a UPI ID: recruiters can create invoices. */
+  ready: boolean;
+  updatedAt: string | null;
 }
 
 // ---- Employer admin 7.1: Post-a-Job Funnel ----

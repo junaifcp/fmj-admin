@@ -1,6 +1,9 @@
 // src/pages/admin/employers/Payments.tsx
 // Employer admin 10.2: Paid Services. Log job desk payments made outside the
 // app and see revenue. Recording sets the job's plan; refunds are superadmin only.
+// Recruiter CRM locked 82: recruiter invoices marked paid show here too (source
+// "Recruiter invoice"), with View proof when the recruiter attached a payment proof.
+// Toasts use sonner: it is the only toaster mounted in fmj-admin.
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { paymentsAdminApi } from "@/api/paidServicesAdmin";
@@ -21,9 +24,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Calendar, ChevronLeft, ChevronRight, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, ImageIcon, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useAuth } from "@/auth";
 import { getDateRangeFromPreset, getFilterPresetOptions } from "@/utils/dateFilters";
 import { ReasonDialog } from "@/components/admin/recruiters/RecruiterBits";
@@ -31,6 +34,7 @@ import { fmtDate, personName } from "@/components/admin/recruiters/recruiterForm
 import OwnerLink from "@/components/admin/hiring/OwnerLink";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
 import {
+  FILTER_PAYMENT_METHODS,
   PAID_PLAN_LABELS,
   PAYMENT_METHOD_LABELS,
   formatRupees,
@@ -50,7 +54,6 @@ const monthLabel = (m: string) =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 
 const Payments: React.FC = () => {
-  const { toast } = useToast();
   const { user: me } = useAuth();
   const isSuperadmin = me?.role === "superadmin";
   const [params, setParams] = useSearchParams();
@@ -122,15 +125,36 @@ const Payments: React.FC = () => {
     if (!refundFor) return;
     try {
       await paymentsAdminApi.refund(refundFor._id, reason);
-      toast({ title: "Payment refunded", description: "The job keeps its plan. Recorded in the activity log." });
+      toast.success("Payment refunded", { description: "The job keeps its plan. Recorded in the activity log." });
       setRefundFor(null);
       setReloadKey((n) => n + 1);
     } catch (e) {
-      toast({
-        title: "Refund failed",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
+      toast.error("Refund failed", { description: e instanceof Error ? e.message : "Unknown error" });
+    }
+  };
+
+  /**
+   * The recruiter's payment proof is private, so it comes as a blob with the admin's
+   * token. The tab opens first, inside the click, so pop-up blockers allow it.
+   */
+  const [proofLoading, setProofLoading] = useState<string | null>(null);
+  const viewProof = async (p: EmployerPaymentRow) => {
+    const tab = window.open("", "_blank");
+    setProofLoading(p._id);
+    try {
+      const blob = await paymentsAdminApi.proof(p._id);
+      const url = URL.createObjectURL(blob);
+      if (tab && !tab.closed) tab.location.href = url;
+      else window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      tab?.close();
+      const status = (e as { status?: number })?.status;
+      toast.error("Could not open the proof", {
+        description: status === 404 ? "This payment has no proof image." : "Try again.",
       });
+    } finally {
+      setProofLoading(null);
     }
   };
 
@@ -145,7 +169,8 @@ const Payments: React.FC = () => {
         <div>
           <h1 className="text-3xl font-sans font-extrabold tracking-tight">Paid Services</h1>
           <p className="text-muted-foreground mt-1">
-            Smart Hire and Hire Assist payments made outside the app. Recording one sets the job's plan.
+            Smart Hire and Hire Assist payments made outside the app, recorded here or by a recruiter marking a CRM
+            invoice paid. Recording one sets the job's plan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -315,9 +340,9 @@ const Payments: React.FC = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>Any method</SelectItem>
-                {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (
+                {FILTER_PAYMENT_METHODS.map((v) => (
                   <SelectItem key={v} value={v}>
-                    {l}
+                    {PAYMENT_METHOD_LABELS[v]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -387,17 +412,17 @@ const Payments: React.FC = () => {
                         {p.reference && p.reference !== p.invoiceNumber && (
                           <div className="text-xs text-muted-foreground">{p.reference}</div>
                         )}
-                        {/* Cashfree payment link: the order id finds it in the Cashfree dashboard. */}
-                        {p.gatewayOrderId && (
-                          <div
-                            className="text-xs text-muted-foreground"
-                            title={[`Cashfree order ${p.gatewayOrderId}`, p.gatewayPaymentId && `Transaction ${p.gatewayPaymentId}`]
-                              .filter(Boolean)
-                              .join(" · ")}
+                        {/* Locked 82: the proof the recruiter attached on Mark as paid. */}
+                        {p.hasProof && (
+                          <button
+                            type="button"
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
+                            disabled={proofLoading === p._id}
+                            onClick={() => void viewProof(p)}
                           >
-                            <div>Cashfree</div>
-                            <div className="font-mono text-[11px] whitespace-nowrap">{p.gatewayOrderId}</div>
-                          </div>
+                            <ImageIcon className="h-3 w-3" />
+                            {proofLoading === p._id ? "Opening…" : "View proof"}
+                          </button>
                         )}
                       </TableCell>
                       <TableCell className="text-sm whitespace-nowrap">{paymentSourceLabel(p)}</TableCell>
@@ -422,6 +447,11 @@ const Payments: React.FC = () => {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            {p.hasProof && (
+                              <DropdownMenuItem disabled={proofLoading === p._id} onSelect={() => void viewProof(p)}>
+                                View proof
+                              </DropdownMenuItem>
+                            )}
                             {p.job && (
                               <DropdownMenuItem asChild>
                                 <Link to={jobDetailPath(p.job._id)}>Open job</Link>
@@ -482,11 +512,7 @@ const Payments: React.FC = () => {
         title="Refund payment"
         description={
           refundFor
-            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed. If a recruiter works this job in the CRM, it shows there as Refunded and can be invoiced again.${
-                refundFor.gatewayOrderId
-                  ? ` This only records the refund: return the money in the Cashfree dashboard (order ${refundFor.gatewayOrderId}).`
-                  : ""
-              }`
+            ? `${formatRupees(refundFor.amountPaise)} for ${refundFor.job?.title ?? "this job"}. The job keeps its plan; change it on the Job Desk if needed. If a recruiter works this job in the CRM, it shows there as Refunded and can be invoiced again. This only records the refund: return the money from FitMyJob's bank account.`
             : ""
         }
         confirmLabel="Refund"

@@ -67,6 +67,11 @@ export const paymentsAdminApi = {
     const res = await payments.post("/", input);
     return res.data.data;
   },
+  /** Locked 82: the recruiter's Mark as paid proof image (private); 404 when there is none. */
+  async proof(id: string): Promise<Blob> {
+    const res = await payments.get(`/${encodeURIComponent(id)}/proof`, { responseType: "blob", timeout: 60_000 });
+    return res.data as Blob;
+  },
   /** Superadmin only (enforced on the server). */
   async refund(id: string, reason: string): Promise<void> {
     await payments.post(`/${encodeURIComponent(id)}/refund`, { reason });
