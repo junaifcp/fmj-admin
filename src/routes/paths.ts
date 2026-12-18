@@ -72,6 +72,8 @@ export const PATHS = {
       QUALIFICATIONS: "/admin/management/qualifications",
       /** Meta employer leads 2.1. */
       EMPLOYER_LEADS: "/admin/management/employer-leads",
+      /** Institute module 4.1. */
+      INSTITUTES: "/admin/management/institutes",
       /** Old URL; redirects to HIRING.COMPANIES. */
       COMPANIES: "/admin/management/companies",
     },

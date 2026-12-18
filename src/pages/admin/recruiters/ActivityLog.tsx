@@ -54,6 +54,9 @@ const ACTION_LABELS: Record<string, string> = {
   "employer_ad_leads.import": "Imported Meta employer leads",
   "employer_ad_leads.remove": "Removed employer lead",
   "employer_ad_leads.release": "Released employer lead",
+  // Institute module 4.1
+  "institute.suspend": "Suspended institute",
+  "institute.reactivate": "Reactivated institute",
 };
 
 /** Prefix groups (the backend accepts a prefix or an exact action). */
@@ -65,6 +68,7 @@ const ACTION_GROUPS: [string, string][] = [
   ["jobdesk", "Job desk"],
   ["employer_share", "Employer invites"],
   ["employer_ad_leads", "Employer leads"],
+  ["institute", "Institutes"],
 ];
 
 const TARGET_TYPES: [string, string][] = [
@@ -79,6 +83,7 @@ const TARGET_TYPES: [string, string][] = [
   ["payment", "Payment"],
   ["employerAdLead", "Employer lead"],
   ["employerAdLeadBatch", "Employer leads upload"],
+  ["institute", "Institute"],
 ];
 
 const R = PATHS.ADMIN.RECRUITERS_ADMIN;
@@ -108,6 +113,8 @@ function targetHref(row: AdminActivityRow): string | null {
       return `${PATHS.ADMIN.MANAGEMENT.EMPLOYER_LEADS}?lead=${id}`;
     case "employerAdLeadBatch":
       return `${PATHS.ADMIN.MANAGEMENT.EMPLOYER_LEADS}?batch=${id}`;
+    case "institute":
+      return `${PATHS.ADMIN.MANAGEMENT.INSTITUTES}?open=${id}`;
     default:
       return null;
   }
