@@ -74,6 +74,7 @@ const OutsideLinkSubmissionsPage = lazyWithReload(
 );
 const Tags = lazyWithReload(() => import("@/pages/admin/management/Tags"));
 const EmployerLeads = lazyWithReload(() => import("@/pages/admin/management/EmployerLeads"));
+const Institutes = lazyWithReload(() => import("@/pages/admin/management/Institutes"));
 const Certificates = lazyWithReload(
   () => import("@/pages/admin/management/Certificates")
 );
@@ -247,6 +248,11 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "management/employer-leads",
       element: EmployerLeads,
+    },
+    {
+      // Institute module 4.1
+      path: "management/institutes",
+      element: Institutes,
     },
     {
       path: "management/support-tickets",

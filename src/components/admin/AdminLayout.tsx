@@ -36,6 +36,7 @@ import {
   Landmark,
   UserRoundSearch,
   Megaphone,
+  GraduationCap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -249,6 +250,12 @@ const AdminLayout: React.FC = () => {
       name: "Employer leads",
       href: "/admin/management/employer-leads",
       icon: Megaphone,
+      exact: true,
+    },
+    {
+      name: "Institutes",
+      href: PATHS.ADMIN.MANAGEMENT.INSTITUTES,
+      icon: GraduationCap,
       exact: true,
     },
     {
