@@ -21,6 +21,8 @@ export interface UtmProduct {
 
 export const UTM_PRODUCTS: UtmProduct[] = [
   { id: "cv_builder", label: "CV builder", path: "/dashboard", campaign: "cv_builder" },
+  // Public page (no sign-in wall). Its leads also store these tags (Lead.utm*, landingPath).
+  { id: "resume_landing", label: "Resume landing page", path: "/resume-landing", campaign: "resume_landing" },
   { id: "cover_letter", label: "Cover letter builder", path: "/cover-letters", campaign: "cover_letter" },
   { id: "jobs", label: "Jobs", path: "/jobs", campaign: "jobs" },
   { id: "app", label: "App home", path: "/", campaign: "app" },
