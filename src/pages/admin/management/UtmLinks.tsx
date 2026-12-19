@@ -72,6 +72,7 @@ const GA4_STEPS: { id: string; title: string; steps: React.ReactNode[] }[] = [
       <>Click <b>+</b> next to it and choose <b>Session manual ad content</b>: that is the video tag, for example <code>20261219_ats_tips</code>.</>,
       <>Add a filter: <b>Session medium</b> exactly matches <code>social</code>.</>,
       <><b>Sessions</b> = visits. Under <b>Key events</b>, pick <code>sign_up</code> to see sign-ups.</>,
+      <>For <b>Resume landing page</b> links, pick <code>resume_created</code> instead: sign-in on that page doesn't send <code>sign_up</code>.</>,
     ],
   },
   {

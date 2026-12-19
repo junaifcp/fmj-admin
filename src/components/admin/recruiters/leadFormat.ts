@@ -9,6 +9,8 @@ export type LeadTone = "gray" | "blue" | "amber" | "orange" | "green";
 const STEP_TONES: Readonly<Record<string, LeadTone>> = {
   not_contacted: "gray",
   contacted: "blue",
+  // Locked 93 (owner 2026-12-19): Follow up after Contacted.
+  contacted_follow_up: "amber",
   qualified: "blue",
   follow_up: "amber",
   app_installed: "blue",
@@ -24,6 +26,9 @@ const STEP_TONES: Readonly<Record<string, LeadTone>> = {
   unpaid_closed: "gray",
   spam: "gray",
   job_seeker: "gray",
+  // Locked 91 (owner 2026-12-19): Converted is open until one of these closes it.
+  placed_closed: "green",
+  refund_closed: "gray",
 };
 
 /** Badge classes per tone (Tailwind palette; fmj-admin has no fmj-* pill tokens). */
@@ -50,7 +55,8 @@ export function leadChip(
   return {
     label: lead.stepLabel?.trim() || lead.step,
     tone: STEP_TONES[lead.step] ?? "gray",
-    stage: lead.stage === "closed" ? "Closed" : "Open",
+    // Locked 91: Converted is open; leads converted before the migration still say closed.
+    stage: lead.stage === "closed" && lead.step !== "converted" ? "Closed" : "Open",
   };
 }
 

@@ -10,13 +10,21 @@ test("lead chip: label from the server, tone by step, stage words", () => {
     tone: "blue",
     stage: "Open",
   });
+  // Locked 91: Converted is open, even on a row from before the migration.
   assert.deepEqual(leadChip({ stage: "closed", step: "converted", stepLabel: "Converted" }), {
     label: "Converted",
     tone: "green",
+    stage: "Open",
+  });
+  assert.deepEqual(leadChip({ stage: "closed", step: "placed_closed", stepLabel: "Placed · closed" }), {
+    label: "Placed · closed",
+    tone: "green",
     stage: "Closed",
   });
+  assert.equal(leadChip({ stage: "closed", step: "refund_closed", stepLabel: "Refund · closed" })?.tone, "gray");
   assert.equal(leadChip({ stage: "open", step: "link_sent", stepLabel: "Invoice sent" })?.tone, "orange");
   assert.equal(leadChip({ stage: "open", step: "follow_up", stepLabel: "Follow up" })?.tone, "amber");
+  assert.equal(leadChip({ stage: "open", step: "contacted_follow_up", stepLabel: "Follow up · contacted" })?.tone, "amber");
 });
 
 test("lead chip: no lead, unknown step, missing label", () => {

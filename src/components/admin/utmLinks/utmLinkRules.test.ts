@@ -45,6 +45,10 @@ test("each product opens its page with its campaign", () => {
     "https://app.fitmyjob.com/cover-letters?utm_source=youtube&utm_medium=social&utm_campaign=cover_letter&utm_content=x"
   );
   assert.equal(
+    buildUtmUrl(product("resume_landing"), platform("facebook"), "20261219_free_cv"),
+    "https://app.fitmyjob.com/resume-landing?utm_source=facebook&utm_medium=social&utm_campaign=resume_landing&utm_content=20261219_free_cv"
+  );
+  assert.equal(
     buildUtmUrl(product("app"), platform("whatsapp"), ""),
     "https://app.fitmyjob.com/?utm_source=whatsapp&utm_medium=social&utm_campaign=app"
   );
