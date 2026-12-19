@@ -24,6 +24,7 @@ import {
   Send,
   UserX,
   Calendar,
+  CalendarCheck,
   ExternalLink,
   ShieldCheck,
   ClipboardList,
@@ -37,6 +38,7 @@ import {
   UserRoundSearch,
   Megaphone,
   GraduationCap,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +48,7 @@ import { useImprovedAuth } from "@/context/ImprovedAuthContext";
 import { PATHS } from "@/routes/paths";
 import { crmAdminApi } from "@/api/crmAdmin";
 import { jobSeekerKeys, navCountText } from "@/components/admin/recruiters/leadFormat";
+import { releaseKeys } from "@/components/admin/recruiters/releaseRequestFormat";
 
 interface NavItem {
   name: string;
@@ -80,6 +83,16 @@ const AdminLayout: React.FC = () => {
     retry: false,
   });
   const handoverCount = handovers.data?.total ?? 0;
+
+  // CRM locked 87: release requests waiting for an answer (same no-retry rule as above).
+  const releases = useQuery({
+    queryKey: releaseKeys.count,
+    queryFn: () => crmAdminApi.releaseRequestCount(),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    retry: false,
+  });
+  const releaseCount = releases.data?.pending ?? 0;
 
   const candidateItems: NavItem[] = [
     {
@@ -128,6 +141,13 @@ const AdminLayout: React.FC = () => {
       name: "Employer Invites",
       href: PATHS.ADMIN.RECRUITERS_ADMIN.EMPLOYER_INVITES,
       icon: Send,
+      exact: true,
+    },
+    // CRM locked 88 (owner 2026-12-19): due follow-ups finished per recruiter per day.
+    {
+      name: "Follow-ups done",
+      href: PATHS.ADMIN.RECRUITERS_ADMIN.FOLLOW_UPS_DONE,
+      icon: CalendarCheck,
       exact: true,
     },
   ];
@@ -218,6 +238,14 @@ const AdminLayout: React.FC = () => {
       exact: true,
       badge: navCountText(handoverCount),
       badgeLabel: `${handoverCount} to hand over`,
+    },
+    {
+      name: "Release requests",
+      href: PATHS.ADMIN.HIRING.RELEASE_REQUESTS,
+      icon: Undo2,
+      exact: true,
+      badge: navCountText(releaseCount),
+      badgeLabel: `${releaseCount} waiting`,
     },
     {
       name: "Activity Log",

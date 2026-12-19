@@ -44,6 +44,7 @@ const Qualifications = lazyWithReload(
 );
 const RecruiterCompanies = lazyWithReload(() => import("@/pages/admin/recruiters/Companies"));
 const JobSeekerHandovers = lazyWithReload(() => import("@/pages/admin/recruiters/JobSeekerHandovers"));
+const ReleaseRequests = lazyWithReload(() => import("@/pages/admin/recruiters/ReleaseRequests"));
 const RecruiterJobs = lazyWithReload(() => import("@/pages/admin/recruiters/Jobs"));
 // Admin job pipeline 3.1: one job's page (Matched, Applied, Details, History).
 const JobPipeline = lazyWithReload(() => import("@/pages/admin/hiring/JobPipeline"));
@@ -51,6 +52,7 @@ const RecruiterJobDesk = lazyWithReload(() => import("@/pages/admin/recruiters/J
 const RecruiterApplications = lazyWithReload(() => import("@/pages/admin/recruiters/Applications"));
 const RecruiterActivityLog = lazyWithReload(() => import("@/pages/admin/recruiters/ActivityLog"));
 const RecruiterEmployerInvites = lazyWithReload(() => import("@/pages/admin/recruiters/EmployerInvites"));
+const RecruiterFollowUpsDone = lazyWithReload(() => import("@/pages/admin/recruiters/FollowUpsDone"));
 const EmployersOverview = lazyWithReload(() => import("@/pages/admin/employers/EmployersOverview"));
 const EmployersPage = lazyWithReload(() => import("@/pages/admin/employers/EmployersPage"));
 const EmployerDetail = lazyWithReload(() => import("@/pages/admin/employers/EmployerDetail"));
@@ -207,6 +209,11 @@ export const adminLayoutRoutes: RouteConfig = {
       path: "hiring/job-seeker-handovers",
       element: JobSeekerHandovers,
     },
+    // CRM locked 87: release requests.
+    {
+      path: "hiring/release-requests",
+      element: ReleaseRequests,
+    },
     {
       path: "hiring/applications",
       element: RecruiterApplications,
@@ -218,6 +225,10 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "recruiters/employer-invites",
       element: RecruiterEmployerInvites,
+    },
+    {
+      path: "recruiters/follow-ups-done",
+      element: RecruiterFollowUpsDone,
     },
     {
       path: "recruiters/:id",
