@@ -78,6 +78,8 @@ export const PATHS = {
       EMPLOYER_LEADS: "/admin/management/employer-leads",
       /** Institute module 4.1. */
       INSTITUTES: "/admin/management/institutes",
+      /** Tagged candidate-app links for video posts (owner 2026-12-19). */
+      UTM_LINKS: "/admin/management/utm-links",
       /** Old URL; redirects to HIRING.COMPANIES. */
       COMPANIES: "/admin/management/companies",
     },

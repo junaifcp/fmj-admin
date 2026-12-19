@@ -39,6 +39,7 @@ import {
   Megaphone,
   GraduationCap,
   Undo2,
+  Link2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -308,6 +309,12 @@ const AdminLayout: React.FC = () => {
       name: "Tags",
       href: "/admin/management/tags",
       icon: Tag,
+      exact: true,
+    },
+    {
+      name: "UTM links",
+      href: PATHS.ADMIN.MANAGEMENT.UTM_LINKS,
+      icon: Link2,
       exact: true,
     },
     {
