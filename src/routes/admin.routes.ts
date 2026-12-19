@@ -75,6 +75,7 @@ const OutsideLinkSubmissionsPage = lazyWithReload(
   () => import("@/pages/admin/management/OutsideLinkSubmissionsPage")
 );
 const Tags = lazyWithReload(() => import("@/pages/admin/management/Tags"));
+const UtmLinks = lazyWithReload(() => import("@/pages/admin/management/UtmLinks"));
 const EmployerLeads = lazyWithReload(() => import("@/pages/admin/management/EmployerLeads"));
 const Institutes = lazyWithReload(() => import("@/pages/admin/management/Institutes"));
 const Certificates = lazyWithReload(
@@ -280,6 +281,10 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "management/tags",
       element: Tags,
+    },
+    {
+      path: "management/utm-links",
+      element: UtmLinks,
     },
     {
       path: "management/certificates",
