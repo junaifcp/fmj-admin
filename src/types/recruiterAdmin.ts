@@ -323,6 +323,62 @@ export interface CrmReleaseResult {
   jobsUnassigned: number;
 }
 
+// ── Release requests (owner 2026-12-19, CRM locked 87) ─────────────────────────
+
+export type ReleaseRequestKind = "company" | "ad_lead";
+export type ReleaseRequestStatus = "pending" | "accepted" | "declined" | "reassigned" | "cancelled" | "void";
+export type ReleaseRequestTab = "pending" | "done";
+
+/** One row of GET /admin/crm/release-requests. */
+export interface ReleaseRequestRow {
+  id: string;
+  kind: ReleaseRequestKind;
+  status: ReleaseRequestStatus;
+  /** The company, or the ad lead (its form's company name and city). */
+  target: { id: string; name: string; place: string | null };
+  recruiter: { userId: string; name: string };
+  reason: string;
+  requestedAt: string | null;
+  /** Pending companies only: what Accept does. */
+  effects: {
+    jobsBack: number;
+    paidJobs: number;
+    openInvoice: { number: string; totalPaise: number } | null;
+  } | null;
+  /** Ad leads: the lead's step key. */
+  adLeadStep: string | null;
+  decidedAt: string | null;
+  decidedBy: { userId: string; name: string } | null;
+  decisionNote: string | null;
+  reassignedTo: { userId: string; name: string } | null;
+}
+
+export interface ReleaseRequestList {
+  items: ReleaseRequestRow[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ReleaseAcceptResult {
+  id: string;
+  kind: ReleaseRequestKind;
+  targetId: string;
+  recruiterUserId: string;
+  jobsBack: number;
+  invoicesCancelled: number;
+}
+
+export interface ReleaseReassignResult {
+  id: string;
+  kind: ReleaseRequestKind;
+  targetId: string;
+  from: { userId: string; name: string };
+  to: { userId: string; name: string };
+  jobsMoved: number;
+  note: string | null;
+}
+
 /** GET /companies/:id/cv-drop — the company's CV drop, for the admin poster download. */
 export interface CompanyCvDrop {
   code: string;
@@ -587,4 +643,24 @@ export interface AuditLogFilters {
   targetId?: string;
   from?: string;
   to?: string;
+}
+
+// ---- CRM locked 88 (owner 2026-12-19): follow-ups done per IST day ----
+
+/** One recruiter's due follow-ups finished that day (overdue included); 0 rows kept. */
+export interface FollowUpsDoneRow {
+  recruiter: { userId: string; name: string; email: string | null };
+  done: number;
+  companies: number;
+  adLeads: number;
+}
+
+export interface FollowUpsDoneDay {
+  /** The IST day, "YYYY-MM-DD". */
+  day: string;
+  from: string;
+  to: string;
+  total: number;
+  /** Most first, then by name. */
+  rows: FollowUpsDoneRow[];
 }

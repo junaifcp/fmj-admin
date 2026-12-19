@@ -21,6 +21,8 @@ export const PATHS = {
       DETAIL: "/admin/recruiters/:id",
       /** Employer invites (8.2). ?status=, ?recruiterId=, ?jobId= */
       EMPLOYER_INVITES: "/admin/recruiters/employer-invites",
+      /** CRM locked 88: due follow-ups finished per recruiter on an IST day. ?day=YYYY-MM-DD */
+      FOLLOW_UPS_DONE: "/admin/recruiters/follow-ups-done",
       /** Old placeholder URL; redirects to OVERVIEW. */
       LEGACY_DASHBOARD: "/admin/recruiters/dashboard",
     },
@@ -61,6 +63,8 @@ export const PATHS = {
       ACTIVITY: "/admin/hiring/activity",
       /** Lead flow 7.1: leads closed as Job seeker. ?tab=open|handled, ?page= */
       JOB_SEEKER_HANDOVERS: "/admin/hiring/job-seeker-handovers",
+      /** CRM locked 87: recruiters' requests to release a company or ad lead. ?tab=pending|done, ?page= */
+      RELEASE_REQUESTS: "/admin/hiring/release-requests",
     },
     RESUMES: "/admin/resumes",
     PLANS: "/admin/plans",

@@ -3,6 +3,7 @@
 // (docs/fitmyjob-recruiter-crm, backend phase 1.6). Both write an activity-log row.
 // Lead flow 7.1: Job seeker hand-overs and the lead's payment proof image.
 // Locked 82 (owner 2026-12-15): FitMyJob's pay-to details (bank, UPI, QR) for CRM invoices.
+// Locked 88 (owner 2026-12-19): follow-ups done per recruiter on an IST day.
 import { createApiClient } from "./apiClient";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
 import { apiBaseUrl } from "@/config/env";
@@ -10,8 +11,13 @@ import type { CrmPaymentDetails } from "@/types/employerAdmin";
 import type {
   CrmReassignResult,
   CrmReleaseResult,
+  FollowUpsDoneDay,
   JobSeekerHandledResult,
   JobSeekerLeadList,
+  ReleaseAcceptResult,
+  ReleaseReassignResult,
+  ReleaseRequestList,
+  ReleaseRequestTab,
 } from "@/types/recruiterAdmin";
 
 const client = createApiClient({
@@ -31,6 +37,47 @@ export const crmAdminApi = {
   /** Unpaid open jobs go back to the Job desk; 404 when nobody owns it. */
   async release(companyId: string, reason: string): Promise<CrmReleaseResult> {
     const res = await client.post(`${companyPath(companyId)}/release`, { reason });
+    return res.data.data;
+  },
+  /**
+   * Release requests (owner 2026-12-19, CRM locked 87): recruiters ask, the admin answers.
+   * Pending oldest first (stale ones turn void on read); Done newest answer first.
+   */
+  async releaseRequests(params: { tab: ReleaseRequestTab; page?: number; limit?: number }): Promise<ReleaseRequestList> {
+    const res = await client.get("/release-requests", {
+      params: { tab: params.tab, page: params.page ?? 1, limit: params.limit ?? 20 },
+    });
+    return res.data.data;
+  },
+  /**
+   * Follow-ups done (locked 88): each CRM recruiter's due follow-ups finished on one IST day
+   * ("YYYY-MM-DD", today when left out). 400 for a future or bad day.
+   */
+  async followUpsDone(day?: string): Promise<FollowUpsDoneDay> {
+    const res = await client.get("/follow-ups-done", { params: day ? { day } : {} });
+    return res.data.data;
+  },
+  /** The nav badge: requests still waiting. */
+  async releaseRequestCount(): Promise<{ pending: number }> {
+    const res = await client.get("/release-requests/count");
+    return res.data.data;
+  },
+  /** Back on the Job desk: unpaid open jobs, the lead archived, an unpaid invoice cancelled. 409 when stale. */
+  async acceptRelease(id: string): Promise<ReleaseAcceptResult> {
+    const res = await client.post(`/release-requests/${encodeURIComponent(id)}/accept`);
+    return res.data.data;
+  },
+  /** The recruiter keeps it and sees the note (3 to 500 characters). */
+  async declineRelease(id: string, note: string): Promise<{ id: string; note: string }> {
+    const res = await client.post(`/release-requests/${encodeURIComponent(id)}/decline`, { note });
+    return res.data.data;
+  },
+  /** Hand it to another recruiter (today's reassign); a bad target keeps the request pending. */
+  async reassignRelease(id: string, recruiterUserId: string, note?: string): Promise<ReleaseReassignResult> {
+    const res = await client.post(`/release-requests/${encodeURIComponent(id)}/reassign`, {
+      recruiterUserId,
+      ...(note ? { note } : {}),
+    });
     return res.data.data;
   },
   /** Leads closed as Job seeker: To hand over (handled=false) or Handled, newest first. */

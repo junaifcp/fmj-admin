@@ -54,6 +54,12 @@ const ACTION_LABELS: Record<string, string> = {
   "employer_ad_leads.import": "Imported Meta employer leads",
   "employer_ad_leads.remove": "Removed employer lead",
   "employer_ad_leads.release": "Released employer lead",
+  // Recruiter CRM 4.1, and release requests (locked 87): accept = release, reassign = reassign
+  "company.crm_reassign": "Reassigned CRM company",
+  "company.crm_release": "Released CRM company",
+  "company.crm_release_request_decline": "Declined company release request",
+  "employer_ad_leads.release_request_decline": "Declined ad lead release request",
+  "employer_ad_leads.reassign": "Reassigned employer lead",
   // Institute module 4.1
   "institute.suspend": "Suspended institute",
   "institute.reactivate": "Reactivated institute",

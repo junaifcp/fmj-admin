@@ -45,6 +45,8 @@ export const RecruiterStatusBadge: React.FC<{ isActive: boolean; deletedAt?: str
 /**
  * Confirm dialog with a reason box. `reasonRequired` disables confirm until the
  * reason has MIN_REASON characters (locked decisions, "Every admin write").
+ * Release requests (CRM locked 87): `reasonLabel` / `reasonPlaceholder` rename the box
+ * (a decline note goes to the recruiter) and `hideReason` drops it (Accept).
  */
 export const ReasonDialog: React.FC<{
   open: boolean;
@@ -55,6 +57,10 @@ export const ReasonDialog: React.FC<{
   reasonRequired?: boolean;
   children?: React.ReactNode;
   confirmDisabled?: boolean;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  hideReason?: boolean;
+  reasonMaxLength?: number;
   onCancel: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }> = ({
@@ -66,6 +72,10 @@ export const ReasonDialog: React.FC<{
   reasonRequired,
   children,
   confirmDisabled,
+  reasonLabel = "Reason",
+  reasonPlaceholder = "Recorded in the activity log",
+  hideReason = false,
+  reasonMaxLength,
   onCancel,
   onConfirm,
 }) => {
@@ -74,7 +84,7 @@ export const ReasonDialog: React.FC<{
   useEffect(() => {
     if (open) setReason("");
   }, [open]);
-  const tooShort = reasonRequired && reason.trim().length < MIN_REASON;
+  const tooShort = !hideReason && reasonRequired && reason.trim().length < MIN_REASON;
   const submit = async () => {
     setSaving(true);
     try {
@@ -92,20 +102,24 @@ export const ReasonDialog: React.FC<{
         </DialogHeader>
         <div className="space-y-4">
           {children}
-          <div className="space-y-2">
-            <Label htmlFor="action-reason">
-              Reason{reasonRequired ? "" : " (optional)"}
-            </Label>
-            <Textarea
-              id="action-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Recorded in the activity log"
-            />
-            {reasonRequired && (
-              <p className="text-xs text-muted-foreground">At least {MIN_REASON} characters.</p>
-            )}
-          </div>
+          {!hideReason && (
+            <div className="space-y-2">
+              <Label htmlFor="action-reason">
+                {reasonLabel}
+                {reasonRequired ? "" : " (optional)"}
+              </Label>
+              <Textarea
+                id="action-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={reasonPlaceholder}
+                maxLength={reasonMaxLength}
+              />
+              {reasonRequired && (
+                <p className="text-xs text-muted-foreground">At least {MIN_REASON} characters.</p>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={saving}>
