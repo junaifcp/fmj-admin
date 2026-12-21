@@ -40,6 +40,7 @@ import {
   GraduationCap,
   Undo2,
   Link2,
+  Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -225,6 +226,12 @@ const AdminLayout: React.FC = () => {
       href: PATHS.ADMIN.HIRING.JOBS,
       icon: FileText,
       // Admin job pipeline 3.1: not exact, so a job's page keeps "Jobs" highlighted.
+    },
+    {
+      name: "Matching & conversion",
+      href: PATHS.ADMIN.HIRING.MATCHING_CONVERSION,
+      icon: Target,
+      exact: true,
     },
     {
       name: "Applications",
@@ -413,6 +420,8 @@ const AdminLayout: React.FC = () => {
         [sectionKey]: true,
       }));
     }
+    // On navigation only: the sections and isSectionActive are rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
   const toggleSection = (sectionName: string) => {

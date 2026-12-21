@@ -48,6 +48,8 @@ const ReleaseRequests = lazyWithReload(() => import("@/pages/admin/recruiters/Re
 const RecruiterJobs = lazyWithReload(() => import("@/pages/admin/recruiters/Jobs"));
 // Admin job pipeline 3.1: one job's page (Matched, Applied, Details, History).
 const JobPipeline = lazyWithReload(() => import("@/pages/admin/hiring/JobPipeline"));
+// Matching & conversion 3.1: plan cards and their jobs.
+const MatchingConversion = lazyWithReload(() => import("@/pages/admin/hiring/MatchingConversion"));
 const RecruiterJobDesk = lazyWithReload(() => import("@/pages/admin/recruiters/JobDesk"));
 const RecruiterApplications = lazyWithReload(() => import("@/pages/admin/recruiters/Applications"));
 const RecruiterActivityLog = lazyWithReload(() => import("@/pages/admin/recruiters/ActivityLog"));
@@ -199,6 +201,11 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "hiring/jobs",
       element: RecruiterJobs,
+    },
+    // Matching & conversion 3.1.
+    {
+      path: "hiring/matching-conversion",
+      element: MatchingConversion,
     },
     // Admin job pipeline 3.1: after the fixed hiring/jobs path.
     {
