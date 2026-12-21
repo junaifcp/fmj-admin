@@ -57,6 +57,13 @@ export const PATHS = {
       JOBS: "/admin/hiring/jobs",
       /** Admin job pipeline 3.1: one job's page. ?tab=matched|applied|details|history */
       JOB_DETAIL: "/admin/hiring/jobs/:id",
+      /**
+       * Matching & conversion 3.1: plan cards, jobs table, filters. ?plan=, ?range=
+       * (+ ?from=&to= for custom), ?status=, ?titles=, ?refund=, ?postedBy=, ?recruiterId=,
+       * ?q=, ?min=, ?hasMatches=1, ?sort=, ?page=, ?limit= (defaults left out; see
+       * components/admin/conversion/conversionUrl.ts).
+       */
+      MATCHING_CONVERSION: "/admin/hiring/matching-conversion",
       /** Applications health. ?owner=recruiters|employers|all, ?recruiterId= */
       APPLICATIONS: "/admin/hiring/applications",
       /** Activity log. ?actorId=, ?action=, ?targetType=, ?targetId= */
