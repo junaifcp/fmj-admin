@@ -57,6 +57,7 @@ import {
   type Assignee,
   type CourseKey,
   type LeadDetail,
+  type DegreeStatus,
   type LeadFilterValue,
   type LeadListResponse,
   type LeadOptionsCatalog,
@@ -75,6 +76,28 @@ import {
 const DEFAULT_LIMIT = "25";
 const DEFAULT_SORT = "lastActive";
 const SEARCH_DEBOUNCE_MS = 400;
+
+// Degree filter: used when the catalog has no label (an older API, or the old associate level).
+const DEGREE_FALLBACK_LABELS: Record<DegreeStatus, string> = {
+  has_degree: "Has degree",
+  no_degree: "No degree",
+  no_education: "No education added",
+};
+const LEVEL_FALLBACK_LABELS: Record<string, string> = { associate: "Associate (old)" };
+
+const educationLevelLabel = (catalog: LeadOptionsCatalog | null, level?: string) =>
+  level
+    ? catalog?.educationLevels.find((o) => o.value === level)?.label ??
+      LEVEL_FALLBACK_LABELS[level] ??
+      level
+    : undefined;
+
+const degreeLabel = (catalog: LeadOptionsCatalog | null, status?: string) =>
+  status
+    ? catalog?.degreeStatuses?.find((o) => o.value === status)?.label ??
+      DEGREE_FALLBACK_LABELS[status as DegreeStatus] ??
+      status
+    : undefined;
 
 const SORT_OPTIONS = [
   { value: "lastActive", label: "Last active" },
@@ -158,6 +181,7 @@ interface Draft {
   skillsHaveExpand: boolean;
   skillsNotHave: SearchOption[];
   educationLevels: string[];
+  degree: string; // "" | has_degree | no_degree | no_education
   fieldOfStudyIds: SearchOption[];
   passingYearFrom: string;
   passingYearTo: string;
@@ -577,6 +601,24 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         </FilterGroup>
 
         <FilterGroup title="Education">
+          <Field label="Degree">
+            <Select
+              value={draft.degree || "any"}
+              onValueChange={(v) => set("degree", v === "any" ? "" : v)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any</SelectItem>
+                {(["no_degree", "has_degree", "no_education"] as const).map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {degreeLabel(catalog, v)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
           <Field label="Qualification">
             <CheckboxList
               idPrefix={`${idPrefix}-edu`}
@@ -854,14 +896,19 @@ const SkillsCell: React.FC<{ skills: string[] }> = ({ skills }) => {
 
 const LeadTableRow: React.FC<{
   row: LeadRow;
+  catalog: LeadOptionsCatalog | null;
   selected: boolean;
   onToggle: (checked: boolean) => void;
   onOpen: () => void;
-}> = ({ row, selected, onToggle, onOpen }) => {
+}> = ({ row, catalog, selected, onToggle, onOpen }) => {
   const phone = [row.dialCode, row.phone].filter(Boolean).join(" ");
+  // The highest education row, and the candidate's degree group under it.
   const education = row.education
-    ? [row.education.level, row.education.stream].filter(Boolean).join(" · ")
+    ? [educationLevelLabel(catalog, row.education.level), row.education.stream]
+        .filter(Boolean)
+        .join(" · ")
     : "";
+  const degree = degreeLabel(catalog, row.degreeStatus);
   return (
     <TableRow
       className="cursor-pointer"
@@ -905,7 +952,10 @@ const LeadTableRow: React.FC<{
       <TableCell className="min-w-[180px]">
         {row.skills?.length ? <SkillsCell skills={row.skills} /> : "—"}
       </TableCell>
-      <TableCell className="min-w-[140px]">{education || "—"}</TableCell>
+      <TableCell className="min-w-[140px]">
+        <div>{education || "—"}</div>
+        {degree ? <div className="text-xs text-muted-foreground">{degree}</div> : null}
+      </TableCell>
       <TableCell>{row.experienceYears == null ? "—" : `${row.experienceYears} yrs`}</TableCell>
       <TableCell className="whitespace-nowrap">{formatDate(row.lastActive)}</TableCell>
       <TableCell>
@@ -1088,7 +1138,9 @@ const LeadDetailDrawer: React.FC<DrawerProps> = ({
               {detail.education.length
                 ? detail.education.map((e, i) => (
                     <div key={i}>
-                      {[e.level, e.stream].filter(Boolean).join(" · ") || "—"}
+                      {[educationLevelLabel(catalog, e.level), e.stream]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
                       <div className="text-xs text-muted-foreground">
                         {[e.institutionName, span(e.startDate, e.endDate, e.isPresent)]
                           .filter(Boolean)
@@ -1235,6 +1287,7 @@ const FitMySkillDataPage: React.FC = () => {
         skillsHaveExpand: p.get("skillsHaveExpand") === "true",
         skillsNotHave: ids("skillsNotHave"),
         educationLevels: splitList(p.get("educationLevels")),
+        degree: p.get("degree") ?? "",
         fieldOfStudyIds: ids("fieldOfStudyIds"),
         passingYearFrom: p.get("passingYearFrom") ?? "",
         passingYearTo: p.get("passingYearTo") ?? "",
@@ -1310,6 +1363,7 @@ const FitMySkillDataPage: React.FC = () => {
       }
       setOrDelete(next, "skillsNotHave", ids(draft.skillsNotHave));
       setOrDelete(next, "educationLevels", draft.educationLevels.join(","));
+      setOrDelete(next, "degree", draft.degree);
       setOrDelete(next, "fieldOfStudyIds", ids(draft.fieldOfStudyIds));
       setOrDelete(next, "passingYearFrom", draft.passingYearFrom);
       setOrDelete(next, "passingYearTo", draft.passingYearTo);
@@ -1460,6 +1514,8 @@ const FitMySkillDataPage: React.FC = () => {
           return fromList(catalog?.leadStatuses) ?? value;
         case "gender":
           return fromList(catalog?.genders) ?? value;
+        case "degree":
+          return degreeLabel(catalog, value) ?? value;
         case "dreamJobTitles":
         case "currentOccupations":
         case "skillsHave":
@@ -1511,6 +1567,14 @@ const FitMySkillDataPage: React.FC = () => {
     }
     listChips("skillsNotHave", "Lacks");
     listChips("currentOccupations", "Current job");
+    const degree = params.get("degree");
+    if (degree) {
+      out.push({
+        id: "degree",
+        label: `Degree: ${labelFor("degree", degree)}`,
+        remove: (next) => next.delete("degree"),
+      });
+    }
     listChips("educationLevels", "Education");
     listChips("fieldOfStudyIds", "Stream");
     listChips("workStatuses", "Status");
@@ -2041,6 +2105,7 @@ const FitMySkillDataPage: React.FC = () => {
                         <LeadTableRow
                           key={row.id}
                           row={row}
+                          catalog={catalog}
                           selected={selected.has(row.id)}
                           onToggle={(c) => toggleRow(row.id, c)}
                           onOpen={() => setDetailId(row.id)}

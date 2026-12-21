@@ -2,6 +2,13 @@
 
 export type LeadStatus = "new" | "contacted" | "enrolled" | "not_interested";
 
+/**
+ * Degree filter (distance-education leads), from the profile education rows:
+ * a Bachelor's, Master's or PhD row = has_degree; other rows only = no_degree;
+ * no rows = no_education (unknown).
+ */
+export type DegreeStatus = "has_degree" | "no_degree" | "no_education";
+
 export interface PlaceLabel {
   city?: string;
   country?: string;
@@ -17,7 +24,9 @@ export interface LeadRow {
   currentLocation?: PlaceLabel;
   dreamJobs: { title?: string; locations: PlaceLabel[] }[];
   skills: string[];
+  /** The highest education row (on a tie, the latest). */
   education: { level?: string; stream?: string } | null;
+  degreeStatus?: DegreeStatus;
   experienceYears: number | null;
   lastActive?: string;
   signupAt?: string;
@@ -109,6 +118,8 @@ export interface LeadOptionsCatalog {
   workStatuses: ValueLabel[];
   genders: ValueLabel[];
   educationLevels: ValueLabel[];
+  /** Degree filter options; optional so an older API without them still loads. */
+  degreeStatuses?: ValueLabel[];
   leadStatuses: ValueLabel[];
 }
 
@@ -140,6 +151,7 @@ export const LEAD_LIST_SCALAR_KEYS = [
   "salaryMax",
   "skillsHaveMode",
   "skillsHaveExpand", // 8.3: "true" includes children and related skills
+  "degree", // has_degree | no_degree | no_education
   "passingYearFrom",
   "passingYearTo",
   "currentJobTitle",
