@@ -1,7 +1,9 @@
 // src/pages/admin/management/EmployerLeads.tsx
 // Meta employer leads 2.1 (docs/meta-employer-leads/phases/02.1): Management → Employer
-// leads. Upload the Meta export (preview, then Import) and follow each lead from the Job
-// desk to a posted job. Filters live in the URL; ?lead= opens the drawer. Toasts: sonner.
+// leads. Upload the Meta export (preview, then Import) and follow each lead. Recruiters
+// take them from the Job desk and send the sign-up link. The lead links to the company
+// when the employer signs up (docs/recruiter-posting-removal). Filters live in the URL;
+// ?lead= opens the drawer. Toasts: sonner.
 import React from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,8 +121,8 @@ const EmployerLeads: React.FC = () => {
       <div>
         <h1 className="text-3xl font-sans font-extrabold tracking-tight">Employer leads</h1>
         <p className="mt-1 text-muted-foreground">
-          Employers who filled the Meta ad form. Recruiters take them from the Job desk, create the employer account and
-          post the job.
+          Employers who filled the Meta ad form. Recruiters take them from the Job desk and send the sign-up link. The
+          lead links to the company when the employer signs up.
         </p>
       </div>
 

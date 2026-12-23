@@ -1,6 +1,9 @@
 // src/pages/admin/recruiters/RecruiterDetail.tsx
 // Recruiter admin 5.2: one recruiter. Header + actions + tabs. Each tab loads
 // its own endpoint when it is opened (Radix only renders the active tab).
+// Recruiter posting removal 3.1 (owner, 2026-12-22): recruiters no longer create
+// companies, so the page shows none: no Companies tab and no company in the header.
+// Old posting companies stay in Hiring → Companies. Toasts: sonner.
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { recruiterAdminApi } from "@/api/recruiterAdmin";
@@ -53,15 +56,11 @@ import {
   ExternalLink,
   RefreshCw,
 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useAuth } from "@/auth";
 import { PATHS } from "@/routes/paths";
 import { HiringAccountActions } from "@/components/admin/hiring/HiringAccountActions";
-import {
-  CompanyVerificationBadge,
-  ReasonDialog,
-  RecruiterStatusBadge,
-} from "@/components/admin/recruiters/RecruiterBits";
+import { ReasonDialog, RecruiterStatusBadge } from "@/components/admin/recruiters/RecruiterBits";
 import {
   AutoFlagChips,
   JobActionsMenu,
@@ -185,7 +184,6 @@ const StatusCounts: React.FC<{
 
 const RecruiterDetail: React.FC = () => {
   const { id = "" } = useParams<{ id: string }>();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const { user: me } = useAuth();
   const isSuperadmin = me?.role === "superadmin";
@@ -253,7 +251,7 @@ const RecruiterDetail: React.FC = () => {
       if (action === "reonboard") await recruiterAdminApi.reonboard(id, reason);
       if (action === "verify") await recruiterAdminApi.verifyProfile(id, reason);
       if (action === "role") await recruiterAdminApi.changeRole(id, newRole, reason);
-      toast({ title: "Saved", description: "Recorded in the activity log" });
+      toast.success("Saved", { description: "Recorded in the activity log" });
       setAction(null);
       // An admin is no longer a recruiter, so this page would 404: go back to the list.
       if (action === "role" && newRole !== "recruiter") {
@@ -262,11 +260,7 @@ const RecruiterDetail: React.FC = () => {
       }
       setReloadKey((n) => n + 1);
     } catch (e) {
-      toast({
-        title: "Action failed",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
-      });
+      toast.error("Action failed", { description: e instanceof Error ? e.message : "Unknown error" });
     }
   };
 
@@ -277,11 +271,7 @@ const RecruiterDetail: React.FC = () => {
       setNoteText("");
       setNotesKey((n) => n + 1);
     } catch (e) {
-      toast({
-        title: "Could not add note",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
-      });
+      toast.error("Could not add note", { description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
       setSavingNote(false);
     }
@@ -322,7 +312,7 @@ const RecruiterDetail: React.FC = () => {
   }
   if (!detail) return null;
 
-  const { user, profile, stats, companies } = detail;
+  const { user, profile, stats } = detail;
   const name = personName(user);
   const initials = (name.match(/\b\w/g) || [user.email[0]]).slice(0, 2).join("").toUpperCase();
 
@@ -344,7 +334,7 @@ const RecruiterDetail: React.FC = () => {
     },
     reonboard: {
       title: "Send back to onboarding",
-      description: "The recruiter sees the company onboarding form again the next time they open the app.",
+      description: "The recruiter is asked for their details again (\"Your details\": phone number) the next time they open the app.",
       confirm: "Re-onboard",
     },
     verify: {
@@ -388,14 +378,6 @@ const RecruiterDetail: React.FC = () => {
                   {!profile.basicInfoProvided && <Badge variant="secondary">Not onboarded</Badge>}
                 </div>
                 <div className="text-sm text-muted-foreground">{user.email}</div>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span>{profile.company || "No company"}</span>
-                  {profile.companyId && (
-                    <CompanyVerificationBadge
-                      value={companies.find((c) => c._id === profile.companyId)?.verified ?? "pending"}
-                    />
-                  )}
-                </div>
                 <div className="text-xs text-muted-foreground">
                   Joined {fmtDate(user.createdAt)} · Last active {fmtDate(user.lastActive)}
                 </div>
@@ -494,7 +476,6 @@ const RecruiterDetail: React.FC = () => {
         <div className="overflow-x-auto">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="companies">Companies ({companies.length})</TabsTrigger>
             <TabsTrigger value="jobs">Jobs ({stats.jobs})</TabsTrigger>
             <TabsTrigger value="applications">Applications ({stats.applications})</TabsTrigger>
             <TabsTrigger value="job-desk">Job desk ({stats.jobDeskClaims})</TabsTrigger>
@@ -570,68 +551,6 @@ const RecruiterDetail: React.FC = () => {
           </Card>
         </TabsContent>
 
-        <TabsContent value="companies">
-          <Card>
-            <CardContent className="pt-6">
-              {companies.length > 0 && (
-                <div className="flex justify-end mb-2">
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={`${PATHS.ADMIN.HIRING.COMPANIES}?tab=all&ownerId=${user._id}`}>
-                      Review in Companies
-                    </Link>
-                  </Button>
-                </div>
-              )}
-              {companies.length === 0 ? (
-                <Empty>No companies</Empty>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Company</TableHead>
-                      <TableHead>Website</TableHead>
-                      <TableHead>Verification</TableHead>
-                      <TableHead>Created</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {companies.map((c) => (
-                      <TableRow key={c._id}>
-                        <TableCell className="font-medium">
-                          {c.name}
-                          {c._id === profile.companyId && (
-                            <span className="ml-2 text-xs text-muted-foreground">(profile)</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {c.website ? (
-                            <a
-                              href={c.website.startsWith("http") ? c.website : `https://${c.website}`}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className="text-primary hover:underline"
-                            >
-                              {c.website}
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <CompanyVerificationBadge value={c.verified ?? "pending"} />
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {fmtDate(c.createdAt)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="jobs">
           <Card>
             <CardContent className="pt-6">
@@ -647,7 +566,7 @@ const RecruiterDetail: React.FC = () => {
               <PagedTab<RecruiterJobRow>
                 load={loadJobs}
                 reloadKey={jobsKey}
-                empty="No jobs posted or claimed"
+                empty="No jobs claimed"
                 render={(rows) => (
                   <Table>
                     <TableHeader>
@@ -974,7 +893,7 @@ const RecruiterDetail: React.FC = () => {
                 value={noteText}
                 maxLength={2000}
                 onChange={(e) => setNoteText(e.target.value)}
-                placeholder="e.g. Called on 11 Nov, wants help posting jobs"
+                placeholder="e.g. Called on 11 Nov, wants more ad leads"
               />
               <div className="flex justify-end">
                 <Button onClick={addNote} disabled={savingNote || !noteText.trim()}>

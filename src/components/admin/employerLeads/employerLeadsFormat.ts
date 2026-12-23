@@ -4,6 +4,7 @@ import type {
   AdLeadCountKey,
   AdLeadImportCounts,
   AdLeadItem,
+  AdLeadLinkedVia,
   AdLeadListParams,
   AdLeadListStatus,
   AdLeadRowStatus,
@@ -35,7 +36,8 @@ export const LIST_TABS: ReadonlyArray<{ key: AdLeadCountKey | "all"; label: stri
   { key: "on_desk", label: "On desk" },
   { key: "taken", label: "Taken" },
   { key: "closed", label: "Closed" },
-  { key: "account_created", label: "Account created" },
+  // Recruiter posting removal 3.1: the value stays `account_created`; employers sign up themselves.
+  { key: "account_created", label: "Signed up" },
   { key: "job_posted", label: "Job posted" },
   { key: "merged", label: "Merged" },
   { key: "removed", label: "Removed" },
@@ -61,9 +63,14 @@ export function allCount(counts: Partial<Record<AdLeadCountKey, number>> | undef
   );
 }
 
-/** The Status column. Taken leads show their lead step, coloured as in the CRM. */
+/**
+ * The Status column. Taken leads show their lead step, coloured as in the CRM. A linked lead
+ * (`account_created`) reads how it was linked (recruiter posting removal 3.1): "Signed up"
+ * (the employer signed up), "Linked" (a recruiter's Link account), or the old "Account
+ * created" for a hand-over from before (`linkedVia` null). "Job posted" wins once they post.
+ */
 export function leadStatusPill(
-  item: Pick<AdLeadItem, "status" | "stage" | "step" | "stepLabel" | "jobsPosted">,
+  item: Pick<AdLeadItem, "status" | "stage" | "step" | "stepLabel" | "jobsPosted" | "linkedVia">,
 ): Pill {
   switch (item.status) {
     case "removed":
@@ -71,7 +78,10 @@ export function leadStatusPill(
     case "merged":
       return { label: "Merged into a company", tone: "violet" };
     case "account_created":
-      return item.jobsPosted > 0 ? { label: "Job posted", tone: "green" } : { label: "Account created", tone: "green" };
+      if (item.jobsPosted > 0) return { label: "Job posted", tone: "green" };
+      if (item.linkedVia === "signup") return { label: "Signed up", tone: "green" };
+      if (item.linkedVia === "recruiter") return { label: "Linked", tone: "green" };
+      return { label: "Account created", tone: "green" };
     case "taken": {
       const chip = leadChip({ stage: item.stage, step: item.step, stepLabel: item.stepLabel });
       if (item.stage === "closed") return { label: `Closed · ${chip?.label ?? item.step}`, tone: "gray" };
@@ -80,6 +90,13 @@ export function leadStatusPill(
     default:
       return { label: "On desk", tone: "blue" };
   }
+}
+
+/** The drawer's "Linked via" row; null is an older hand-over, where the recruiter made the account. */
+export function linkedViaLabel(via: AdLeadLinkedVia | null | undefined): string {
+  if (via === "signup") return "Employer sign-up";
+  if (via === "recruiter") return "Recruiter";
+  return "Recruiter-created account";
 }
 
 /** Monthly salary from the parsed numbers: "₹16,000–₹18,000", "Up to ₹20,000"; null if none. */

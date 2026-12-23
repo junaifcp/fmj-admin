@@ -11,6 +11,8 @@ import {
   answerLabel,
   importToast,
   leadStatusPill,
+  linkedViaLabel,
+  LIST_TABS,
   readListParams,
   roleCityLine,
   rowStatusPill,
@@ -34,10 +36,33 @@ test("status pill per lead state", () => {
     leadStatusPill({ ...base, status: "taken", stage: "closed", step: "spam", stepLabel: "Spam" }),
     { label: "Closed · Spam", tone: "gray" },
   );
+  // Recruiter posting removal 3.1: a linked lead reads how it was linked.
+  assert.deepEqual(leadStatusPill({ ...base, status: "account_created", linkedVia: "signup" }), {
+    label: "Signed up",
+    tone: "green",
+  });
+  assert.equal(leadStatusPill({ ...base, status: "account_created", linkedVia: "recruiter" }).label, "Linked");
+  assert.equal(leadStatusPill({ ...base, status: "account_created", linkedVia: null }).label, "Account created");
   assert.equal(leadStatusPill({ ...base, status: "account_created" }).label, "Account created");
   assert.equal(leadStatusPill({ ...base, status: "account_created", jobsPosted: 2 }).label, "Job posted");
+  assert.equal(
+    leadStatusPill({ ...base, status: "account_created", linkedVia: "signup", jobsPosted: 1 }).label,
+    "Job posted",
+  );
   assert.equal(leadStatusPill({ ...base, status: "merged" }).tone, "violet");
   assert.equal(leadStatusPill({ ...base, status: "removed" }).label, "Removed");
+});
+
+test("linked via, and the Signed up tab (value unchanged)", () => {
+  assert.equal(linkedViaLabel("signup"), "Employer sign-up");
+  assert.equal(linkedViaLabel("recruiter"), "Recruiter");
+  assert.equal(linkedViaLabel(null), "Recruiter-created account");
+  assert.equal(linkedViaLabel(undefined), "Recruiter-created account");
+  assert.deepEqual(
+    LIST_TABS.find((t) => t.key === "account_created"),
+    { key: "account_created", label: "Signed up" },
+  );
+  assert.equal(LIST_TABS.some((t) => t.label === "Account created"), false);
 });
 
 test("allCount counts each lead once", () => {

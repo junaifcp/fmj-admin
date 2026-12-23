@@ -2,6 +2,7 @@
 // (docs/meta-employer-leads/api-contract.md "Admin (1.1)").
 
 export type AdLeadStatus = "on_desk" | "taken" | "account_created" | "merged" | "removed";
+export type AdLeadLinkedVia = "signup" | "recruiter";
 export type AdLeadGender = "male" | "female" | "any";
 export type AdLeadRowStatus =
   | "new"
@@ -73,6 +74,14 @@ export interface AdLeadItem {
   companyId: string | null;
   employerUserId: string | null;
   accountCreatedAt: string | null;
+  /**
+   * Recruiter posting removal 1.1: how an `account_created` lead was linked. 'signup' =
+   * the employer signed up with the lead's phone or email; 'recruiter' = Link account;
+   * null = an older hand-over (the recruiter created the account).
+   */
+  linkedVia?: AdLeadLinkedVia | null;
+  /** The last time the holder shared the sign-up link (ISO), or null. */
+  signupLinkSentAt?: string | null;
   jobsPosted: number;
   /** `by` is the admin's name. */
   removed: { at: string | null; by: string; reason: string } | null;

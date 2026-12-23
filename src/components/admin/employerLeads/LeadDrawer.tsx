@@ -1,5 +1,7 @@
 // Meta employer leads 2.1: one lead in a side sheet: what the employer typed, contact,
-// Meta source, the existing-employer match, the account, and the history.
+// Meta source, the existing-employer match, the linked company, and the history.
+// Recruiter posting removal 3.1: a linked lead shows how it was linked and when the
+// sign-up link was last shared.
 import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +20,7 @@ import {
   answerLabel,
   genderLabel,
   leadStatusPill,
+  linkedViaLabel,
   platformLabel,
   salaryRange,
 } from "./employerLeadsFormat";
@@ -141,7 +144,11 @@ const Body: React.FC<{ lead: AdLeadDetail; onRelease: () => void; onRemove: () =
                     Employer account
                   </OwnerLink>
                 </Field>
-                <Field label="Account created">{fmtDateTime(lead.accountCreatedAt)}</Field>
+                <Field label="Linked via">{linkedViaLabel(lead.linkedVia)}</Field>
+                <Field label="Linked on">{fmtDateTime(lead.accountCreatedAt)}</Field>
+                {lead.signupLinkSentAt && (
+                  <Field label="Sign-up link sent">{fmtDateTime(lead.signupLinkSentAt)}</Field>
+                )}
                 <Field label="Jobs posted">{lead.jobsPosted}</Field>
               </>
             )}

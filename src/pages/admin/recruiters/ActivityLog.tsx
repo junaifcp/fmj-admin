@@ -1,6 +1,6 @@
 // src/pages/admin/recruiters/ActivityLog.tsx
 // Recruiter admin 9.2: every admin action on the hiring side (AdminAuditLog).
-// Read-only and append-only: there is no edit or delete here.
+// Read-only and append-only: there is no edit or delete here. Toasts: sonner.
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { adminInsightsApi } from "@/api/adminInsights";
@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, RefreshCw, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { convertToCSV, downloadCSV } from "@/utils/csv";
 import { fmtDateTime, personName } from "@/components/admin/recruiters/recruiterFormat";
 import { PATHS, ownerDetailPath, jobDetailPath } from "@/routes/paths";
@@ -58,6 +58,8 @@ const ACTION_LABELS: Record<string, string> = {
   "company.crm_reassign": "Reassigned CRM company",
   "company.crm_release": "Released CRM company",
   "company.crm_release_request_decline": "Declined company release request",
+  // Recruiter posting removal 1.5: the one row `retire:posting-companies --apply` writes
+  "company.posting_retired": "Retired recruiter posting companies",
   "employer_ad_leads.release_request_decline": "Declined ad lead release request",
   "employer_ad_leads.reassign": "Reassigned employer lead",
   // Institute module 4.1
@@ -94,9 +96,20 @@ const TARGET_TYPES: [string, string][] = [
 
 const R = PATHS.ADMIN.RECRUITERS_ADMIN;
 
+/**
+ * Recruiter posting removal 1.5: the retirement script writes one row for every posting
+ * company at once, with a fixed id as actor and target (no user, no single company).
+ */
+const isPostingRetired = (row: AdminActivityRow) => row.action === "company.posting_retired";
+
+/** The Admin column: a script's row (actorRole 'system', no user) reads "System". */
+const actorName = (row: AdminActivityRow) =>
+  row.actorRole === "system" && !row.actorId ? "System" : personName(row.actorId);
+
 /** Where a row's target opens. */
 function targetHref(row: AdminActivityRow): string | null {
   const id = row.targetId;
+  if (isPostingRetired(row)) return null;
   switch (row.targetType) {
     case "recruiter":
     case "user":
@@ -152,7 +165,6 @@ const ChangeCell: React.FC<{ before: unknown; after: unknown }> = ({ before, aft
 );
 
 const ActivityLogPage: React.FC = () => {
-  const { toast } = useToast();
   const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Paged<AdminActivityRow> | null>(null);
@@ -236,20 +248,15 @@ const ActivityLogPage: React.FC = () => {
         }))
       );
       if (!csv) {
-        toast({ title: "Nothing to export" });
+        toast("Nothing to export");
         return;
       }
       downloadCSV(`activity-log-${new Date().toISOString().slice(0, 10)}.csv`, csv);
-      toast({
-        title: `Exported ${capped.length} rows`,
+      toast.success(`Exported ${capped.length} rows`, {
         description: rows.length >= EXPORT_CAP ? `Capped at ${EXPORT_CAP}; narrow the filters for more.` : undefined,
       });
     } catch (e) {
-      toast({
-        title: "Export failed",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
-      });
+      toast.error("Export failed", { description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
       setExporting(false);
     }
@@ -299,7 +306,7 @@ const ActivityLogPage: React.FC = () => {
                 <SelectItem value={ALL}>Admin: all</SelectItem>
                 {actors.map((a) => (
                   <SelectItem key={a._id} value={a._id}>
-                    {a.name || a.email} ({a.actions})
+                    {a.name || a.email || "System"} ({a.actions})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -417,7 +424,7 @@ const ActivityLogPage: React.FC = () => {
                               {fmtDateTime(r.createdAt)}
                             </TableCell>
                             <TableCell className="text-sm">
-                              {personName(r.actorId)}
+                              {actorName(r)}
                               {r.actorRole === "superadmin" && (
                                 <span className="text-xs text-muted-foreground"> · super</span>
                               )}
@@ -432,6 +439,8 @@ const ActivityLogPage: React.FC = () => {
                                 >
                                   {TARGET_LABELS[r.targetType] ?? r.targetType}
                                 </Link>
+                              ) : isPostingRetired(r) ? (
+                                "All posting companies"
                               ) : (
                                 TARGET_LABELS[r.targetType] ?? r.targetType
                               )}
