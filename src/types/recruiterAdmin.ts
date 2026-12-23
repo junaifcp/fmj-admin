@@ -3,6 +3,7 @@
 
 export interface RecruiterOverviewWeek {
   week: string; // yyyy-mm-dd of the Monday (Asia/Kolkata)
+  /** Not shown since recruiter posting removal 3.1; 5.1 may drop it from the API. */
   jobsPosted: number;
   applications: number;
   hires: number;
@@ -36,6 +37,7 @@ export interface RecruiterOverview {
   funnel: {
     signedUp: number;
     onboarded: number;
+    /** Not shown since recruiter posting removal 3.1; 5.1 may drop it from the API. */
     postedJob: number;
     gotApplication: number;
     hired: number;

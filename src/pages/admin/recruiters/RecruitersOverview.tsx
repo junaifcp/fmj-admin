@@ -67,7 +67,6 @@ import {
 import { PATHS } from "@/routes/paths";
 
 const COLORS = {
-  jobs: "#3b82f6",
   applications: "#10b981",
   hires: "#f59e0b",
 };
@@ -209,7 +208,8 @@ const RecruitersOverview: React.FC = () => {
     ? [
         { label: "Signed up", value: data.funnel.signedUp },
         { label: "Onboarded", value: data.funnel.onboarded },
-        { label: "Posted a job", value: data.funnel.postedJob },
+        // Recruiter posting removal 3.1: recruiters no longer post, so no "Posted a job"
+        // step (the API's postedJob is ignored until 5.1 drops it).
         { label: "Got an application", value: data.funnel.gotApplication },
         { label: "Made a hire", value: data.funnel.hired },
       ]
@@ -320,14 +320,14 @@ const RecruitersOverview: React.FC = () => {
           icon={<CheckCircle className="h-4 w-4" />}
           loading={showSkeleton}
           value={`${k?.onboardedPct ?? 0}%`}
-          sub="finished company onboarding"
+          sub="finished onboarding"
         />
         <Kpi
           title="Active jobs"
           icon={<Briefcase className="h-4 w-4" />}
           loading={showSkeleton}
           value={formatNumber(k?.activeJobs ?? 0)}
-          sub="posted or claimed by recruiters"
+          sub="claimed by recruiters"
         />
         <Kpi
           title="Applications"
@@ -408,7 +408,7 @@ const RecruitersOverview: React.FC = () => {
           </CardHeader>
           <CardContent className="space-y-3">
             {showSkeleton
-              ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)
+              ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)
               : funnelSteps.map((step, i) => {
                   const prev = i === 0 ? null : funnelSteps[i - 1].value;
                   const ofPrev =
@@ -443,7 +443,7 @@ const RecruitersOverview: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle>Weekly trend</CardTitle>
-            <CardDescription>Jobs posted, applications and hires per week</CardDescription>
+            <CardDescription>Applications and hires per week</CardDescription>
           </CardHeader>
           <CardContent>
             {showSkeleton ? (
@@ -456,7 +456,6 @@ const RecruitersOverview: React.FC = () => {
                   <YAxis allowDecimals={false} fontSize={12} />
                   <Tooltip />
                   <Legend />
-                  <Line type="monotone" dataKey="jobsPosted" name="Jobs posted" stroke={COLORS.jobs} strokeWidth={2} />
                   <Line type="monotone" dataKey="applications" name="Applications" stroke={COLORS.applications} strokeWidth={2} />
                   <Line type="monotone" dataKey="hires" name="Hires" stroke={COLORS.hires} strokeWidth={2} />
                 </LineChart>
