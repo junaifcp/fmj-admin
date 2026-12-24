@@ -51,6 +51,49 @@ const DialogContent = React.forwardRef<
 ))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
+/**
+ * DialogContent for a form that can be taller than the screen. The dark overlay is the
+ * scroll container and the panel sits inside it (Radix's "scrollable overlay"), so the
+ * wheel or a swipe scrolls anywhere on screen, over the panel or the dark area around it.
+ * A panel with its own max-height and overflow scrolls only while the pointer is over it.
+ */
+const DialogScrollContent = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, onPointerDownOutside, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay className="grid place-items-center overflow-y-auto px-4 py-8">
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          "relative grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
+          className
+        )}
+        onPointerDownOutside={(event) => {
+          // A press on the overlay's own scrollbar counts as "outside" the panel; don't close.
+          const original = event.detail.originalEvent
+          const target = original.target as HTMLElement
+          if (
+            original.offsetX > target.clientWidth ||
+            original.offsetY > target.clientHeight
+          ) {
+            event.preventDefault()
+          }
+          onPointerDownOutside?.(event)
+        }}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+          <X className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogOverlay>
+  </DialogPortal>
+))
+DialogScrollContent.displayName = "DialogScrollContent"
+
 const DialogHeader = ({
   className,
   ...props
@@ -113,6 +156,7 @@ export {
   DialogClose,
   DialogTrigger,
   DialogContent,
+  DialogScrollContent,
   DialogHeader,
   DialogFooter,
   DialogTitle,

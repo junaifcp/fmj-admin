@@ -21,10 +21,10 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogScrollContent,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -717,7 +717,7 @@ const EmailServersPage: React.FC = () => {
 
       {/* Create/Edit Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogScrollContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>
               {editingServer ? "Edit Email Server" : "Create Email Server"}
@@ -1081,7 +1081,7 @@ const EmailServersPage: React.FC = () => {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </DialogScrollContent>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
