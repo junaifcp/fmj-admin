@@ -49,7 +49,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "recruiter-search": "Find candidates",
   // Employer career page 8.4: applied from /careers/{slug}/jobs/{code}.
   "career-page": "Career page",
-  // External apply jobs 2.1: clicked Apply and went to the job's outside site (no resume).
+  // Legacy: external apply (removed 2026-12): old rows only, none are made any more.
   "external-apply": "Company site (redirect)",
 };
 
