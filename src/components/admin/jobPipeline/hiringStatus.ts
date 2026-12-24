@@ -96,6 +96,8 @@ export type NotFitReason =
   | "salary_too_high"
   | "lives_too_far"
   | "cannot_join_in_time"
+  | "profile_not_completed"
+  | "profile_not_verified"
   | "other";
 
 export const NOT_FIT_REASONS: { code: NotFitReason; label: string }[] = [
@@ -104,6 +106,8 @@ export const NOT_FIT_REASONS: { code: NotFitReason; label: string }[] = [
   { code: "salary_too_high", label: "Salary too high" },
   { code: "lives_too_far", label: "Lives too far" },
   { code: "cannot_join_in_time", label: "Can't join in time" },
+  { code: "profile_not_completed", label: "Profile not completed" },
+  { code: "profile_not_verified", label: "Profile not verified" },
   { code: "other", label: "Other" },
 ];
 
