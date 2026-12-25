@@ -133,9 +133,11 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   };
 
   const handleBlur = (e: React.FocusEvent) => {
+    // React clears e.currentTarget once the handler returns: keep the element for the timeout.
+    const container = e.currentTarget;
     // Delay hiding suggestions to allow for clicks
     setTimeout(() => {
-      if (!e.currentTarget.contains(document.activeElement)) {
+      if (!container.contains(document.activeElement)) {
         setShowSuggestions(false);
         setFocusedIndex(-1);
       }
