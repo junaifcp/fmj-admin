@@ -437,13 +437,32 @@ export interface OutsideLinkClickStats {
 
 export interface OutsideLinkSubmissionAdmin {
   _id: string;
-  outsideLinkId: string;
+  /** Not sent since outside link account apply 1.3 (backend). */
+  outsideLinkId?: string;
   email: string;
+  /** As stored, e.g. "+971501234567". */
   phone: string | null;
+  /** Old (anonymous) rows only; null on account rows. */
   resumeUrl: string | null;
   submittedAt: string;
+  /** Not sent since outside link account apply 1.3 (backend). */
   ipAddress?: string;
+  // Outside link account apply 3.1: sent by backend 1.3, absent on an older
+  // backend. Old rows have "" names and false flags (api-contract.md).
+  firstName?: string;
+  lastName?: string;
+  hasAccount?: boolean;
+  /** The account's email is verified (email code or Google). */
+  emailVerified?: boolean;
+  /** An account CV (opened through the audited stream) or an old row's resumeUrl. */
+  hasResume?: boolean;
 }
+
+/** GET /api/admin/outside-links/:id/submissions. withAccount is absent before backend 1.3. */
+export type OutsideLinkSubmissionsPage = PaginationResponse<OutsideLinkSubmissionAdmin> & {
+  /** This link's submissions made with a FitMyJob account. */
+  withAccount?: number;
+};
 
 export interface Certificate {
   _id: string;

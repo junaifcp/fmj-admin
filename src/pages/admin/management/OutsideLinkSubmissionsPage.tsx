@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -25,30 +26,46 @@ import {
   Phone,
   Calendar,
   FileText,
+  User,
+  UserCheck,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   getOutsideLink,
   getOutsideLinkSubmissions,
+  openOutsideLinkSubmissionFile,
 } from "@/api/admin";
-import {
+import type {
   OutsideLink,
-  OutsideLinkSubmissionAdmin,
-  PaginationResponse,
+  OutsideLinkSubmissionsPage as SubmissionsPageData,
 } from "@/types/admin";
-import { useToast } from "@/hooks/use-toast";
 import { ResumeViewerModal } from "@/components/admin/ResumeViewerModal";
+import {
+  ACCOUNT_LABELS,
+  OPEN_CV_FAILED,
+  submissionAccount,
+  submissionCv,
+  submissionName,
+  withAccountLine,
+} from "@/components/admin/outsideLinks/submissionRows";
+
+// Outside link account apply 3.1: who applied (Name), whether they have a
+// FitMyJob account, and their CV. An account row's CV opens through the
+// audited stream; old rows keep resumeUrl and ResumeViewerModal.
+
+const Dash = () => <span className="text-muted-foreground">—</span>;
 
 const OutsideLinkSubmissionsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { toast } = useToast();
 
   const [link, setLink] = useState<OutsideLink | null>(null);
-  const [data, setData] = useState<PaginationResponse<OutsideLinkSubmissionAdmin> | null>(null);
+  const [data, setData] = useState<SubmissionsPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
   const [selectedResumeUrl, setSelectedResumeUrl] = useState<string | null>(null);
+  const [openingCvId, setOpeningCvId] = useState<string | null>(null);
 
   const fetchLink = useCallback(async () => {
     if (!id) return;
@@ -56,14 +73,11 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
       const linkData = await getOutsideLink(id);
       setLink(linkData);
     } catch (error) {
-      toast({
-        title: "Failed to fetch outside link",
-        description:
-          error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive",
+      toast.error("Failed to fetch outside link", {
+        description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [id, toast]);
+  }, [id]);
 
   const fetchSubmissions = useCallback(
     async (page = 1) => {
@@ -74,17 +88,14 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
         setData(result);
         setCurrentPage(page);
       } catch (error) {
-        toast({
-          title: "Failed to fetch submissions",
-          description:
-            error instanceof Error ? error.message : "Unknown error",
-          variant: "destructive",
+        toast.error("Failed to fetch submissions", {
+          description: error instanceof Error ? error.message : "Unknown error",
         });
       } finally {
         setLoading(false);
       }
     },
-    [id, toast]
+    [id]
   );
 
   useEffect(() => {
@@ -104,6 +115,18 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
     setResumeModalOpen(true);
   };
 
+  const handleViewCv = async (submissionId: string) => {
+    setOpeningCvId(submissionId);
+    try {
+      await openOutsideLinkSubmissionFile(submissionId);
+    } catch (error) {
+      console.error("Outside link submissions: open CV failed", error);
+      toast.error(OPEN_CV_FAILED);
+    } finally {
+      setOpeningCvId(null);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     try {
       const date = new Date(dateString);
@@ -118,6 +141,8 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
       return dateString;
     }
   };
+
+  const countLine = data ? withAccountLine(data.withAccount, data.pagination?.total) : null;
 
   return (
     <div className="space-y-6">
@@ -173,10 +198,19 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
             </div>
           ) : (
             <>
+              {countLine && (
+                <p className="mb-3 text-sm text-muted-foreground">{countLine}</p>
+              )}
               <div className="rounded-md border">
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4" />
+                          Name
+                        </div>
+                      </TableHead>
                       <TableHead>
                         <div className="flex items-center gap-2">
                           <Mail className="h-4 w-4" />
@@ -191,46 +225,80 @@ const OutsideLinkSubmissionsPage: React.FC = () => {
                       </TableHead>
                       <TableHead>
                         <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4" />
-                          Submitted At
+                          <UserCheck className="h-4 w-4" />
+                          Account
                         </div>
                       </TableHead>
                       <TableHead>
                         <div className="flex items-center gap-2">
                           <FileText className="h-4 w-4" />
-                          Resume
+                          CV
+                        </div>
+                      </TableHead>
+                      <TableHead>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4" />
+                          Submitted at
                         </div>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.data.map((submission) => (
-                      <TableRow key={submission._id}>
-                        <TableCell className="font-medium">
-                          {submission.email}
-                        </TableCell>
-                        <TableCell>
-                          {submission.phone || (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>{formatDate(submission.submittedAt)}</TableCell>
-                        <TableCell>
-                          {submission.resumeUrl ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleViewResume(submission.resumeUrl)}
-                              title="View Resume"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          ) : (
-                            <span className="text-muted-foreground">No resume</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {data.data.map((submission) => {
+                      const name = submissionName(submission);
+                      const account = submissionAccount(submission);
+                      const cv = submissionCv(submission);
+                      return (
+                        <TableRow key={submission._id}>
+                          <TableCell className="font-medium">
+                            {name ?? <Dash />}
+                          </TableCell>
+                          <TableCell>{submission.email}</TableCell>
+                          <TableCell>
+                            {submission.phone || <Dash />}
+                          </TableCell>
+                          <TableCell>
+                            {account === "verified" ? (
+                              <Badge className="border-transparent bg-green-50 text-green-700 hover:bg-green-50">
+                                {ACCOUNT_LABELS.verified}
+                              </Badge>
+                            ) : account === "account" ? (
+                              <Badge variant="secondary">
+                                {ACCOUNT_LABELS.account}
+                              </Badge>
+                            ) : (
+                              <Dash />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {cv === "stream" ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleViewCv(submission._id)}
+                                disabled={openingCvId === submission._id}
+                              >
+                                <Eye className="h-4 w-4" />
+                                View CV
+                              </Button>
+                            ) : cv === "viewer" ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleViewResume(submission.resumeUrl)}
+                                title="View Resume"
+                              >
+                                <Eye className="h-4 w-4" />
+                                View
+                              </Button>
+                            ) : (
+                              <Dash />
+                            )}
+                          </TableCell>
+                          <TableCell>{formatDate(submission.submittedAt)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
