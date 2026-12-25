@@ -1,3 +1,5 @@
+// Must load before the router: it lets a page with unsaved changes stop Back/Forward.
+import "./utils/popstateGate";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";

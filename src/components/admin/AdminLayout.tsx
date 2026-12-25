@@ -41,6 +41,9 @@ import {
   Undo2,
   Link2,
   Target,
+  ListChecks,
+  ShieldBan,
+  Mails,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +60,8 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
+  /** Paths under `href` that another item owns, so this one isn't highlighted there. */
+  except?: string[];
   /** A count pill after the name (e.g. "3", "99+"); hidden when null. */
   badge?: string | null;
   /** Screen-reader words for the count, e.g. "3 to hand over". */
@@ -371,16 +376,35 @@ const AdminLayout: React.FC = () => {
     },
   ];
 
+  // Email marketing on SES (docs/email-marketing-ses 2.5). The old section below stays,
+  // marked "(old)", until phase 5.1 retires it (locked 44). Send email (2.6) opens the
+  // campaign wizard: choose a template, then upload its recipients (locked 47).
+  const emailMarketingItems: NavItem[] = [
+    { name: "Send email", href: "/admin/marketing/campaigns/new", icon: Send, exact: true },
+    { name: "Overview", href: "/admin/marketing", icon: LayoutDashboard, exact: true },
+    {
+      name: "Campaigns",
+      href: "/admin/marketing/campaigns",
+      icon: Mails,
+      except: ["/admin/marketing/campaigns/new"],
+    },
+    { name: "Templates", href: "/admin/marketing/templates", icon: FileText },
+    { name: "Contact lists", href: "/admin/marketing/contact-lists", icon: ListChecks },
+    { name: "Suppression", href: "/admin/marketing/suppression", icon: ShieldBan, exact: true },
+  ];
+
   const collapsibleSections: CollapsibleNavSection[] = [
     { name: "Candidates", icon: UserCircle, items: candidateItems },
     { name: "Recruiters", icon: Briefcase, items: recruiterItems },
     { name: "Employers", icon: Building, items: employerItems },
     { name: "Hiring", icon: ClipboardList, items: hiringItems },
     { name: "Management", icon: FolderOpen, items: managementItems },
-    { name: "Email Management", icon: Mail, items: emailManagementItems },
+    { name: "Email marketing", icon: Megaphone, items: emailMarketingItems },
+    { name: "Email Management (old)", icon: Mail, items: emailManagementItems },
   ];
 
-  const isCurrentPath = (href: string, exact = false) => {
+  const isCurrentPath = (href: string, exact = false, except: string[] = []) => {
+    if (except.includes(location.pathname)) return false;
     if (exact) {
       return location.pathname === href;
     }
@@ -391,7 +415,7 @@ const AdminLayout: React.FC = () => {
   };
 
   const isSectionActive = (items: NavItem[]) => {
-    return items.some((item) => isCurrentPath(item.href, item.exact));
+    return items.some((item) => isCurrentPath(item.href, item.exact, item.except));
   };
 
   // Automatically determine which sections should be open based on current route
@@ -534,7 +558,7 @@ const AdminLayout: React.FC = () => {
                 {isOpen && (
                   <div className="ml-3 space-y-1">
                     {section.items.map((item) => {
-                      const isActive = isCurrentPath(item.href, item.exact);
+                      const isActive = isCurrentPath(item.href, item.exact, item.except);
                       return (
                         <Link
                           key={item.name}

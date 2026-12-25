@@ -97,6 +97,32 @@ const ScheduledEmails = lazyWithReload(
   () => import("@/pages/admin/email/ScheduledEmails")
 );
 
+// Email marketing on SES (docs/email-marketing-ses 2.x). Lazy, so the editor's MUI and
+// emotion load only on these pages.
+const MarketingTemplateEditor = lazyWithReload(
+  () => import("@/pages/admin/marketing/TemplateEditorPage")
+);
+const MarketingTemplates = lazyWithReload(() => import("@/pages/admin/marketing/TemplatesPage"));
+const MarketingCampaignWizard = lazyWithReload(
+  () => import("@/pages/admin/marketing/CampaignWizardPage")
+);
+const MarketingCampaigns = lazyWithReload(() => import("@/pages/admin/marketing/CampaignsPage"));
+const MarketingCampaignReport = lazyWithReload(
+  () => import("@/pages/admin/marketing/CampaignReportPage")
+);
+const MarketingOverview = lazyWithReload(
+  () => import("@/pages/admin/marketing/MarketingOverviewPage")
+);
+const MarketingContactLists = lazyWithReload(
+  () => import("@/pages/admin/marketing/ContactListsPage")
+);
+const MarketingContactList = lazyWithReload(
+  () => import("@/pages/admin/marketing/ContactListPage")
+);
+const MarketingSuppression = lazyWithReload(
+  () => import("@/pages/admin/marketing/SuppressionPage")
+);
+
 export const adminLayoutRoutes: RouteConfig = {
   path: "/admin",
   element: AdminLayout,
@@ -317,6 +343,51 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "email/templates/:id/edit",
       element: TemplateEditor,
+    },
+    // Email marketing on SES (docs/email-marketing-ses 2.x)
+    {
+      path: "marketing",
+      element: MarketingOverview,
+    },
+    {
+      path: "marketing/contact-lists",
+      element: MarketingContactLists,
+    },
+    {
+      path: "marketing/contact-lists/:id",
+      element: MarketingContactList,
+    },
+    {
+      path: "marketing/suppression",
+      element: MarketingSuppression,
+    },
+    {
+      path: "marketing/templates",
+      element: MarketingTemplates,
+    },
+    {
+      path: "marketing/templates/new",
+      element: MarketingTemplateEditor,
+    },
+    {
+      path: "marketing/templates/:id/edit",
+      element: MarketingTemplateEditor,
+    },
+    {
+      path: "marketing/campaigns",
+      element: MarketingCampaigns,
+    },
+    {
+      path: "marketing/campaigns/new",
+      element: MarketingCampaignWizard,
+    },
+    {
+      path: "marketing/campaigns/:id",
+      element: MarketingCampaignReport,
+    },
+    {
+      path: "marketing/campaigns/:id/edit",
+      element: MarketingCampaignWizard,
     },
     {
       path: "email/send",
