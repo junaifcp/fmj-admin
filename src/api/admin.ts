@@ -16,7 +16,7 @@ import {
   DashboardFiltered,
   OutsideLink,
   OutsideLinkClickStats,
-  OutsideLinkSubmissionAdmin,
+  OutsideLinkSubmissionsPage,
   Tag,
   TagAppliesTo,
   Certificate,
@@ -1734,20 +1734,69 @@ export const getOutsideLinkStats = (
 /**
  * Get paginated submissions for an outside link
  */
-export const getOutsideLinkSubmissions = (
+export const getOutsideLinkSubmissions = async (
   linkId: string,
   page = 1,
   limit = 20,
   opts?: { signal?: AbortSignal; token?: string }
-): Promise<PaginationResponse<OutsideLinkSubmissionAdmin>> => {
+): Promise<OutsideLinkSubmissionsPage> => {
   const params = new URLSearchParams({
     page: page.toString(),
     limit: limit.toString(),
   });
-  return get<PaginationResponse<OutsideLinkSubmissionAdmin>>(
+  const res = await client.get(
     `/outside-links/${linkId}/submissions?${params.toString()}`,
-    opts
+    {
+      signal: opts?.signal,
+      ...(opts?.token
+        ? { headers: { Authorization: `Bearer ${opts.token}` } as any }
+        : {}),
+    } as any
   );
+  // Outside link account apply 3.1: read the body here, because unwrap()
+  // keeps only data + pagination and would drop withAccount. The reply is
+  // { success, data: { data, pagination, withAccount? } } before and after 1.3.
+  const body = res.data?.data ?? {};
+  return {
+    data: Array.isArray(body.data) ? body.data : [],
+    pagination: body.pagination,
+    ...(typeof body.withAccount === "number"
+      ? { withAccount: body.withAccount }
+      : {}),
+  };
+};
+
+// Outside link account apply 3.1: the audited CV stream for account rows.
+const outsideLinksClient = createApiClient({
+  baseURL: `${API_BASE_ADMIN}/outside-links`,
+  getAuthToken,
+  onAuthError: () => clearTokenCache(),
+});
+
+/**
+ * Fetches an account submission's CV with the admin's token (audited on the
+ * server as outside_link.view_file) and opens it in a new tab. The token is
+ * never put in a URL. Copies cvDropsAdminApi.openFile.
+ */
+export const openOutsideLinkSubmissionFile = async (
+  submissionId: string
+): Promise<void> => {
+  // Open the tab first so pop-up blockers allow it, then point it at the file.
+  const tab = window.open("", "_blank");
+  try {
+    const res = await outsideLinksClient.request({
+      method: "get",
+      url: `/submissions/${encodeURIComponent(submissionId)}/file`,
+      responseType: "blob",
+    } as any);
+    const url = window.URL.createObjectURL(res.data as Blob);
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
 };
 
 /**
