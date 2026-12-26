@@ -25,6 +25,22 @@ export interface CandidateOverviewMetrics {
   newProfileCompleted: number;
   totalSavedJobs: number;
   newSavedJobs: number;
+  totalEducationNotAdded: number;
+  newEducationNotAdded: number;
+  totalDreamJobNotAdded: number;
+  newDreamJobNotAdded: number;
+  totalFreshers: number;
+  newFreshers: number;
+  totalExperienced: number;
+  newExperienced: number;
+  totalExperienceNotAdded: number;
+  newExperienceNotAdded: number;
+  totalNotVerified: number;
+  newNotVerified: number;
+  totalNotApplied: number;
+  newNotApplied: number;
+  totalInactive90Days: number;
+  newInactive90Days: number;
 }
 
 export interface ApplicationMetrics {
