@@ -33,6 +33,14 @@ import {
   UserX,
   Bookmark,
   XCircle,
+  GraduationCap,
+  Star,
+  ShieldAlert,
+  Sprout,
+  BriefcaseBusiness,
+  CircleHelp,
+  FileX,
+  Clock,
 } from "lucide-react";
 import {
   LineChart,
@@ -375,6 +383,83 @@ const CandidatesDashboard: React.FC = () => {
             iconColor="text-primary"
             filterLabel={currentFilterLabel}
           />
+          <MetricCard
+            title="Not Applied Any Jobs"
+            icon={<FileX className="h-5 w-5" />}
+            total={overview?.totalNotApplied || 0}
+            newCount={overview?.newNotApplied || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-amber-600"
+            filterLabel={currentFilterLabel}
+          />
+        </div>
+      </div>
+
+      {/* Profile Details Metrics */}
+      <div>
+        <h2 className="text-lg font-semibold mb-4">Profile Details</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <MetricCard
+            title="Education Not Added"
+            icon={<GraduationCap className="h-5 w-5" />}
+            total={overview?.totalEducationNotAdded || 0}
+            newCount={overview?.newEducationNotAdded || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-amber-600"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Dream Job Not Added"
+            icon={<Star className="h-5 w-5" />}
+            total={overview?.totalDreamJobNotAdded || 0}
+            newCount={overview?.newDreamJobNotAdded || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-amber-600"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Not Verified"
+            icon={<ShieldAlert className="h-5 w-5" />}
+            total={overview?.totalNotVerified || 0}
+            newCount={overview?.newNotVerified || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-amber-600"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Freshers"
+            icon={<Sprout className="h-5 w-5" />}
+            total={overview?.totalFreshers || 0}
+            newCount={overview?.newFreshers || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-success"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Experienced"
+            icon={<BriefcaseBusiness className="h-5 w-5" />}
+            total={overview?.totalExperienced || 0}
+            newCount={overview?.newExperienced || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-navy-icon"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Experience Not Added"
+            icon={<CircleHelp className="h-5 w-5" />}
+            total={overview?.totalExperienceNotAdded || 0}
+            newCount={overview?.newExperienceNotAdded || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-amber-600"
+            filterLabel={currentFilterLabel}
+          />
         </div>
       </div>
 
@@ -413,13 +498,23 @@ const CandidatesDashboard: React.FC = () => {
             filterLabel={currentFilterLabel}
           />
           <MetricCard
-            title="Inactive Users"
+            title="Inactive Users (30 days)"
             icon={<UserX className="h-5 w-5" />}
             total={overview?.inactiveUsers || 0}
             newCount={0}
             isLoading={loadingOverview}
             isFiltering={false}
             iconColor="text-muted-foreground"
+            filterLabel={currentFilterLabel}
+          />
+          <MetricCard
+            title="Not Active for 90 Days"
+            icon={<Clock className="h-5 w-5" />}
+            total={overview?.totalInactive90Days || 0}
+            newCount={overview?.newInactive90Days || 0}
+            isLoading={loadingOverview}
+            isFiltering={isFiltering}
+            iconColor="text-destructive"
             filterLabel={currentFilterLabel}
           />
         </div>
