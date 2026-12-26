@@ -18,6 +18,9 @@ export default function Swatch({ paletteColors, value, onChange }: Props) {
       <Button
         key={colorValue}
         onClick={() => onChange(colorValue)}
+        aria-label={colorValue}
+        title={colorValue}
+        data-color={colorValue}
         sx={{
           ...TILE_BUTTON,
           backgroundColor: colorValue,

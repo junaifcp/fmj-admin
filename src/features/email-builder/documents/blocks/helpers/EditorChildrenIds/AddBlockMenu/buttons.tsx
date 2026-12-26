@@ -42,7 +42,8 @@ export const BUTTONS: TButtonProps[] = [
     block: () => ({
       type: 'Text',
       data: {
-        props: { text: 'My new text block' },
+        // FitMyJob (2.8): Markdown on, so the text bar's Bold, Link and List show at once.
+        props: { text: 'My new text block', markdown: true },
         style: {
           padding: { top: 16, bottom: 16, left: 24, right: 24 },
           fontWeight: 'normal',

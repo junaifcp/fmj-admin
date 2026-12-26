@@ -22,6 +22,7 @@ import {
   MessageCircle,
   Mail,
   Send,
+  Palette,
   UserX,
   Calendar,
   CalendarCheck,
@@ -389,6 +390,7 @@ const AdminLayout: React.FC = () => {
       except: ["/admin/marketing/campaigns/new"],
     },
     { name: "Templates", href: "/admin/marketing/templates", icon: FileText },
+    { name: "Brand kit", href: "/admin/marketing/brand", icon: Palette, exact: true },
     { name: "Contact lists", href: "/admin/marketing/contact-lists", icon: ListChecks },
     { name: "Suppression", href: "/admin/marketing/suppression", icon: ShieldBan, exact: true },
   ];

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   getUsers,
   deleteUser,
-  exportUsersCSV,
+  exportUsers,
   getCashfreeOrderDetails,
   activateUserPlan,
   activateResumePayment,
@@ -72,8 +72,27 @@ import {
   Filter,
   X,
 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast as sonnerToast } from "sonner";
+import { CandidateStatusFilter } from "@/components/admin/users/CandidateStatusFilter";
+import {
+  segmentLabel,
+  type CandidateSegment,
+} from "@/components/admin/users/candidateSegments";
 import { cn } from "@/lib/utils";
+
+/** The app mounts only Sonner, so messages go there. */
+const toast = ({
+  title,
+  description,
+  variant,
+}: {
+  title: string;
+  description?: string;
+  variant?: "destructive";
+}) =>
+  variant === "destructive"
+    ? sonnerToast.error(title, { description })
+    : sonnerToast(title, { description });
 
 const UsersPage: React.FC = () => {
   const [users, setUsers] = useState<PaginationResponse<AdminUser> | null>(
@@ -93,6 +112,7 @@ const UsersPage: React.FC = () => {
   const [filterJobTitles, setFilterJobTitles] = useState<string[]>([]);
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
+  const [filterSegments, setFilterSegments] = useState<CandidateSegment[]>([]);
   // What the list (and Export) uses: set on Apply, not while typing in the panel.
   const [appliedFilters, setAppliedFilters] = useState<
     UserListFilters | undefined
@@ -132,7 +152,8 @@ const UsersPage: React.FC = () => {
     message: string;
   } | null>(null);
 
-  const { toast } = useToast();
+  // Only the newest list request may fill the table.
+  const latestFetch = useRef(0);
 
   /** The filter panel's current values (undefined when nothing is set). */
   const panelFilters = (): UserListFilters | undefined => {
@@ -149,6 +170,7 @@ const UsersPage: React.FC = () => {
     if (filterDateFrom || filterDateTo) {
       filters.dateRange = { from: filterDateFrom, to: filterDateTo };
     }
+    if (filterSegments.length > 0) filters.segments = filterSegments;
     return Object.keys(filters).length > 0 ? filters : undefined;
   };
 
@@ -157,15 +179,19 @@ const UsersPage: React.FC = () => {
     searchTerm = "",
     filters: UserListFilters | undefined = appliedFilters
   ) => {
+    const request = ++latestFetch.current;
+    const isLatest = () => request === latestFetch.current;
     try {
       setLoading(true);
       setError(null);
       const data = await getUsers(page, 20, searchTerm, filters);
-      setUsers(data);
+      if (isLatest()) setUsers(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load users");
+      if (isLatest()) {
+        setError(err instanceof Error ? err.message : "Failed to load users");
+      }
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -228,15 +254,15 @@ const UsersPage: React.FC = () => {
         users?.pagination.total ?? 0
       ).toLocaleString("en-IN")})`;
 
-  const handleExportCSV = async () => {
+  const handleExport = async () => {
     if (exporting || exportTotal === 0) return;
     setExporting(true);
     toast({
       title: "Preparing export",
-      description: `${exportTotal.toLocaleString("en-IN")} candidates. The CSV downloads when it's ready.`,
+      description: `${exportTotal.toLocaleString("en-IN")} candidates. The Excel file downloads when it's ready.`,
     });
     try {
-      const { rows } = await exportUsersCSV(selectedUsers, {
+      const { rows } = await exportUsers(selectedUsers, {
         search,
         filters: appliedFilters,
       });
@@ -470,12 +496,25 @@ const UsersPage: React.FC = () => {
     setFilterJobTitles([]);
     setFilterDateFrom("");
     setFilterDateTo("");
+    setFilterSegments([]);
     setAppliedFilters(undefined);
     setSelectedUsers([]);
     toast({
       title: "Filters cleared",
       description: "Showing all users",
     });
+  };
+
+  /** The chips above the table: takes one status off the list at once. */
+  const removeSegment = (key: CandidateSegment) => {
+    const { segments = [], ...rest } = appliedFilters ?? {};
+    const left = segments.filter((s) => s !== key);
+    const next: UserListFilters = left.length
+      ? { ...rest, segments: left }
+      : rest;
+    setAppliedFilters(Object.keys(next).length > 0 ? next : undefined);
+    setFilterSegments((prev) => prev.filter((s) => s !== key));
+    setSelectedUsers([]);
   };
 
   const toggleFilterPanel = () => {
@@ -512,7 +551,7 @@ const UsersPage: React.FC = () => {
                   : "Loading users..."}
               </CardDescription>
             </div>
-            <div className="flex items-center space-x-2 mt-4 sm:mt-0">
+            <div className="flex flex-wrap items-center gap-2 mt-4 sm:mt-0 sm:justify-end">
               <div className="relative">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -535,10 +574,11 @@ const UsersPage: React.FC = () => {
                 />
               </Button>
               <Button
-                onClick={handleExportCSV}
+                onClick={handleExport}
                 size="sm"
                 variant="outline"
                 disabled={exporting || loading || exportTotal === 0}
+                title="Download as Excel"
               >
                 {exporting ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -567,6 +607,23 @@ const UsersPage: React.FC = () => {
               </Button>
             </div>
           </div>
+          {!!appliedFilters?.segments?.length && (
+            <div className="flex flex-wrap items-center gap-2 pt-4">
+              {appliedFilters.segments.map((key) => (
+                <Badge key={key} variant="secondary" className="gap-1 pr-1">
+                  {segmentLabel(key)}
+                  <button
+                    type="button"
+                    onClick={() => removeSegment(key)}
+                    aria-label={`Remove filter ${segmentLabel(key)}`}
+                    className="rounded-full p-0.5 hover:bg-foreground/10"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          )}
         </CardHeader>
 
         <CardContent>
@@ -1109,7 +1166,7 @@ const UsersPage: React.FC = () => {
 
       {/* Filter Panel */}
       {isFilterOpen && (
-        <div className="fixed top-0 right-0 h-full w-96 bg-background border-l shadow-lg z-50 overflow-y-auto">
+        <div className="fixed top-0 right-0 h-full w-96 max-w-full bg-background border-l shadow-lg z-50 overflow-y-auto">
           <div className="p-6 space-y-6">
             {/* Header */}
             <div className="flex items-center justify-between">
@@ -1123,6 +1180,11 @@ const UsersPage: React.FC = () => {
                 <X className="h-4 w-4" />
               </Button>
             </div>
+
+            <CandidateStatusFilter
+              value={filterSegments}
+              onChange={setFilterSegments}
+            />
 
             {/* Location Filter */}
             <div className="space-y-3">
@@ -1252,6 +1314,8 @@ const UsersPage: React.FC = () => {
                 onClick={handleApplyFilters}
                 className="w-full"
                 disabled={
+                  !hasActiveFilters &&
+                  filterSegments.length === 0 &&
                   !filterLocation &&
                   filterSkills.length === 0 &&
                   filterJobTitles.length === 0 &&
@@ -1276,6 +1340,14 @@ const UsersPage: React.FC = () => {
               <div className="space-y-2 pt-4 border-t">
                 <Label className="text-sm font-medium">Active Filters:</Label>
                 <div className="space-y-1">
+                  {filterSegments.length > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Status:</span>
+                      <span className="font-medium">
+                        {filterSegments.length} selected
+                      </span>
+                    </div>
+                  )}
                   {filterLocation && (
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-sm">

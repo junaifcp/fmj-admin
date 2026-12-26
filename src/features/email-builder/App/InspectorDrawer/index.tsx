@@ -1,6 +1,7 @@
 import React from 'react';
 
-import { Box, Drawer, Tab, Tabs } from '@mui/material';
+import { CloseOutlined } from '@mui/icons-material';
+import { Box, Drawer, IconButton, Tab, Tabs, Tooltip, useMediaQuery, useTheme } from '@mui/material';
 
 import { useEditorActions, useInspectorDrawerOpen, useSelectedSidebarTab } from '../../documents/editor/EditorContext';
 
@@ -12,7 +13,9 @@ export const INSPECTOR_DRAWER_WIDTH = 320;
 export default function InspectorDrawer() {
   const selectedSidebarTab = useSelectedSidebarTab();
   const inspectorDrawerOpen = useInspectorDrawerOpen();
-  const { setSidebarTab } = useEditorActions();
+  const { setSidebarTab, toggleInspectorDrawerOpen } = useEditorActions();
+  // FitMyJob (2.9): below md the open panel covers the toolbar's own toggle, so it has a close button.
+  const narrow = !useMediaQuery(useTheme().breakpoints.up('md'));
 
   const renderCurrentSidebarPanel = () => {
     switch (selectedSidebarTab) {
@@ -36,11 +39,18 @@ export default function InspectorDrawer() {
       }}
     >
       <Box sx={{ width: INSPECTOR_DRAWER_WIDTH, maxWidth: '100%', height: 49, borderBottom: 1, borderColor: 'divider' }}>
-        <Box px={2}>
+        <Box px={2} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Tabs value={selectedSidebarTab} onChange={(_, v) => setSidebarTab(v)}>
             <Tab value="styles" label="Styles" />
             <Tab value="block-configuration" label="Inspect" />
           </Tabs>
+          {narrow && (
+            <Tooltip title="Close settings">
+              <IconButton onClick={toggleInspectorDrawerOpen} aria-label="Close settings panel" edge="end">
+                <CloseOutlined fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
       </Box>
       <Box sx={{ width: INSPECTOR_DRAWER_WIDTH, maxWidth: '100%', height: 'calc(100% - 49px)', overflow: 'auto' }}>

@@ -6,6 +6,7 @@ import { TextProps, TextPropsSchema } from '@usewaypoint/block-text';
 import MergeTagMenu from '../../../../MergeTagMenu';
 
 import BaseSidebarPanel from './helpers/BaseSidebarPanel';
+import MarkdownToolbar from './helpers/MarkdownToolbar';
 import BooleanInput from './helpers/inputs/BooleanInput';
 import TextInput from './helpers/inputs/TextInput';
 import MultiStylePropertyPanel from './helpers/style-inputs/MultiStylePropertyPanel';
@@ -33,10 +34,15 @@ export default function TextSidebarPanel({ data, setData }: TextSidebarPanelProp
         label="Content"
         rows={5}
         defaultValue={data.props?.text ?? ''}
-        onChange={(text) => updateData({ ...data, props: { ...data.props, text } })}
+        // FitMyJob (2.8): a toolbar change writes Markdown, so it turns Markdown on.
+        onChange={(text, meta) =>
+          updateData({ ...data, props: { ...data.props, text, ...(meta?.tool ? { markdown: true } : {}) } })
+        }
         renderInsertMenu={(insert) => <MergeTagMenu onInsert={insert} />}
+        renderToolbar={(apply) => <MarkdownToolbar apply={apply} />}
       />
       <BooleanInput
+        key={String(data.props?.markdown ?? false)}
         label="Markdown (GitHub flavored)"
         defaultValue={data.props?.markdown ?? false}
         onChange={(markdown) => updateData({ ...data, props: { ...data.props, markdown } })}

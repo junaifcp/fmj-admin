@@ -1,261 +1,108 @@
-import React from 'react';
+import React, { useState } from 'react';
 
-import { ArrowDownwardOutlined, ArrowUpwardOutlined, ContentCopyOutlined, DeleteOutlined } from '@mui/icons-material';
-import { IconButton, Paper, Stack, SxProps, Tooltip } from '@mui/material';
+import {
+  ArrowDownwardOutlined,
+  ArrowUpwardOutlined,
+  BookmarkAddOutlined,
+  ContentCopyOutlined,
+  DeleteOutlined,
+} from '@mui/icons-material';
+import { IconButton, Paper, Snackbar, Stack, Tooltip } from '@mui/material';
 
-import { TEditorBlock, TEditorConfiguration } from '../../../editor/core';
+import DragHandle from '../../../../dnd/DragHandle';
+import { useEditorServices } from '../../../../EditorServices';
+import { duplicateBlock, moveDown, moveUp, removeBlock } from '../../../editor/blockOps';
 import { useDocument, useEditorActions } from '../../../editor/EditorContext';
-import { ColumnsContainerProps } from '../../ColumnsContainer/ColumnsContainerPropsSchema';
-import cloneDocumentBlock from '../cloneDocumentBlock';
 
-// FitMyJob: zod's tuple types widen to `[…, ...unknown[]]` under the admin's non-strict
-// tsconfig, so the columns are read through this type.
-type TColumn = { childrenIds?: string[] | null };
-const columnsOf = (props: { columns?: unknown } | null | undefined) => props?.columns as TColumn[] | undefined;
+import SaveSectionDialog from './SaveSectionDialog';
+import { TUNE_MENU_DIRECTION, TUNE_MENU_SX } from './tuneMenuSx';
 
-const sx: SxProps = {
-  position: 'absolute',
-  top: 0,
-  left: -56,
-  borderRadius: 64,
-  paddingX: 0.5,
-  paddingY: 1,
-  zIndex: 'fab',
-};
-
-function findParentBlockId(blockId: string, document: TEditorConfiguration) {
-  for (const [id, b] of Object.entries(document)) {
-    if (id === blockId) {
-      continue;
-    }
-    const block = b as TEditorBlock;
-    switch (block.type) {
-      case 'EmailLayout':
-        if (block.data.childrenIds?.includes(blockId)) {
-          return id;
-        }
-        break;
-      case 'Container':
-        if (block.data.props?.childrenIds?.includes(blockId)) {
-          return id;
-        }
-        break;
-      case 'ColumnsContainer':
-        if (columnsOf(block.data.props)?.some((col) => col.childrenIds?.includes(blockId))) {
-          return id;
-        }
-        break;
-    }
-  }
-  return null;
-}
-
+// FitMyJob change (docs/email-marketing-ses 2.9): move, duplicate and delete are the pure
+// helpers in blockOps.ts (shared with drag-and-drop and the shortcuts), and each is one undo
+// step. Delete also removes the blocks inside the deleted one. The drag handle is on top.
 type Props = {
   blockId: string;
 };
 export default function TuneMenu({ blockId }: Props) {
   const document = useDocument();
-  const { resetDocument, setSelectedBlockId } = useEditorActions();
+  const { getDocument, replaceDocument } = useEditorActions();
+  // FitMyJob (2.8): Save as section, on a Container or Columns block.
+  const { saveSection } = useEditorServices();
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const blockType = document[blockId]?.type;
+  const canSaveSection = !!saveSection && (blockType === 'Container' || blockType === 'ColumnsContainer');
 
   const handleDuplicateClick = () => {
-    const parentBlockId = findParentBlockId(blockId, document);
-
-    const { document: newDocument, blockId: newBlockId } = cloneDocumentBlock(document, blockId);
-
-    if (parentBlockId) {
-      const parentBlock = newDocument[parentBlockId];
-      switch (parentBlock.type) {
-        case 'EmailLayout': {
-          if (!parentBlock.data.childrenIds) {
-            parentBlock.data.childrenIds = [];
-          }
-          const index = parentBlock.data.childrenIds.indexOf(blockId);
-          parentBlock.data.childrenIds.splice(index + 1, 0, newBlockId);
-          break;
-        }
-        case 'Container': {
-          if (!parentBlock.data.props) {
-            parentBlock.data.props = {};
-          }
-          if (!parentBlock.data.props.childrenIds) {
-            parentBlock.data.props.childrenIds = [];
-          }
-          const index = parentBlock.data.props.childrenIds.indexOf(blockId);
-          parentBlock.data.props.childrenIds.splice(index + 1, 0, newBlockId);
-          break;
-        }
-        case 'ColumnsContainer':
-          if (!parentBlock.data.props) {
-            parentBlock.data.props = { columns: [{ childrenIds: [] }, { childrenIds: [] }, { childrenIds: [] }] };
-          }
-
-          for (const column of columnsOf(parentBlock.data.props) ?? []) {
-            if (column.childrenIds.includes(blockId)) {
-              const index = column.childrenIds.indexOf(blockId);
-              column.childrenIds.splice(index + 1, 0, newBlockId);
-            }
-          }
-          break;
-      }
-
-      resetDocument(newDocument);
-      setSelectedBlockId(newBlockId);
-    }
+    const result = duplicateBlock(getDocument(), blockId);
+    if (result) replaceDocument(result.document, result.blockId);
   };
 
   const handleDeleteClick = () => {
-    const filterChildrenIds = (childrenIds: string[] | null | undefined) => {
-      if (!childrenIds) {
-        return childrenIds;
-      }
-      return childrenIds.filter((f) => f !== blockId);
-    };
-    const nDocument: typeof document = { ...document };
-    for (const [id, b] of Object.entries(nDocument)) {
-      const block = b as TEditorBlock;
-      if (id === blockId) {
-        continue;
-      }
-
-      switch (block.type) {
-        case 'EmailLayout':
-          nDocument[id] = {
-            ...block,
-            data: {
-              ...block.data,
-              childrenIds: filterChildrenIds(block.data.childrenIds),
-            },
-          };
-          break;
-        case 'Container':
-          nDocument[id] = {
-            ...block,
-            data: {
-              ...block.data,
-              props: {
-                ...block.data.props,
-                childrenIds: filterChildrenIds(block.data.props?.childrenIds),
-              },
-            },
-          };
-          break;
-        case 'ColumnsContainer':
-          nDocument[id] = {
-            type: 'ColumnsContainer',
-            data: {
-              style: block.data.style,
-              props: {
-                ...block.data.props,
-                columns: columnsOf(block.data.props)?.map((c) => ({
-                  childrenIds: filterChildrenIds(c.childrenIds),
-                })),
-              },
-            } as ColumnsContainerProps,
-          };
-          break;
-        default:
-          nDocument[id] = block;
-      }
-    }
-    delete nDocument[blockId];
-    resetDocument(nDocument);
+    replaceDocument(removeBlock(getDocument(), blockId), null);
   };
 
   const handleMoveClick = (direction: 'up' | 'down') => {
-    const moveChildrenIds = (ids: string[] | null | undefined) => {
-      if (!ids) {
-        return ids;
-      }
-      const index = ids.indexOf(blockId);
-      if (index < 0) {
-        return ids;
-      }
-
-      const childrenIds = [...ids];
-      if (direction === 'up' && index > 0) {
-        [childrenIds[index], childrenIds[index - 1]] = [childrenIds[index - 1], childrenIds[index]];
-      } else if (direction === 'down' && index < childrenIds.length - 1) {
-        [childrenIds[index], childrenIds[index + 1]] = [childrenIds[index + 1], childrenIds[index]];
-      }
-      return childrenIds;
-    };
-
-    const nDocument: typeof document = { ...document };
-    for (const [id, b] of Object.entries(nDocument)) {
-      const block = b as TEditorBlock;
-      if (id === blockId) {
-        continue;
-      }
-
-      switch (block.type) {
-        case 'EmailLayout':
-          nDocument[id] = {
-            ...block,
-            data: {
-              ...block.data,
-              childrenIds: moveChildrenIds(block.data.childrenIds),
-            },
-          };
-          break;
-        case 'Container':
-          nDocument[id] = {
-            ...block,
-            data: {
-              ...block.data,
-              props: {
-                ...block.data.props,
-                childrenIds: moveChildrenIds(block.data.props?.childrenIds),
-              },
-            },
-          };
-          break;
-        case 'ColumnsContainer':
-          nDocument[id] = {
-            type: 'ColumnsContainer',
-            data: {
-              style: block.data.style,
-              props: {
-                ...block.data.props,
-                columns: columnsOf(block.data.props)?.map((c) => ({
-                  childrenIds: moveChildrenIds(c.childrenIds),
-                })),
-              },
-            } as ColumnsContainerProps,
-          };
-          break;
-        default:
-          nDocument[id] = block;
-      }
-    }
-
-    resetDocument(nDocument);
-    setSelectedBlockId(blockId);
+    const current = getDocument();
+    const next = direction === 'up' ? moveUp(current, blockId) : moveDown(current, blockId);
+    if (next !== current) replaceDocument(next, blockId);
   };
 
   return (
-    <Paper sx={sx} onClick={(ev) => ev.stopPropagation()}>
-      <Stack>
+    <Paper sx={TUNE_MENU_SX} onClick={(ev) => ev.stopPropagation()} data-testid="tune-menu">
+      <Stack direction={TUNE_MENU_DIRECTION}>
+        <DragHandle blockId={blockId} />
         <Tooltip title="Move up" placement="left-start">
-          <IconButton onClick={() => handleMoveClick('up')} sx={{ color: 'text.primary' }}>
+          <IconButton onClick={() => handleMoveClick('up')} sx={{ color: 'text.primary' }} aria-label="Move up">
             <ArrowUpwardOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title="Move down" placement="left-start">
-          <IconButton onClick={() => handleMoveClick('down')} sx={{ color: 'text.primary' }}>
+          <IconButton onClick={() => handleMoveClick('down')} sx={{ color: 'text.primary' }} aria-label="Move down">
             <ArrowDownwardOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title="Duplicate" placement="left-start">
-          <IconButton onClick={handleDuplicateClick} sx={{ color: 'text.primary' }}>
+          <IconButton onClick={handleDuplicateClick} sx={{ color: 'text.primary' }} aria-label="Duplicate">
             <ContentCopyOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
+        {canSaveSection && (
+          <Tooltip title="Save as section" placement="left-start">
+            <IconButton
+              onClick={() => setSaveOpen(true)}
+              sx={{ color: 'text.primary' }}
+              aria-label="Save as section"
+              data-testid="save-as-section"
+            >
+              <BookmarkAddOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title="Delete" placement="left-start">
-          <IconButton onClick={handleDeleteClick} sx={{ color: 'text.primary' }}>
+          <IconButton onClick={handleDeleteClick} sx={{ color: 'text.primary' }} aria-label="Delete">
             <DeleteOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
       </Stack>
+      {canSaveSection && (
+        <SaveSectionDialog
+          blockId={blockId}
+          open={saveOpen}
+          onClose={() => setSaveOpen(false)}
+          onSaved={(name) => {
+            setSaveOpen(false);
+            setSavedName(name);
+          }}
+        />
+      )}
+      <Snackbar
+        open={!!savedName}
+        autoHideDuration={4000}
+        onClose={() => setSavedName(null)}
+        message={`Saved "${savedName ?? ''}" to My sections`}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Paper>
   );
 }

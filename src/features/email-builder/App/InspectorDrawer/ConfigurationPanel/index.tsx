@@ -3,7 +3,7 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 
 import { TEditorBlock } from '../../../documents/editor/core';
-import { useDocument, useEditorActions, useSelectedBlockId } from '../../../documents/editor/EditorContext';
+import { useDocument, useEditorActions, useRevision, useSelectedBlockId } from '../../../documents/editor/EditorContext';
 
 import AvatarSidebarPanel from './input-panels/AvatarSidebarPanel';
 import ButtonSidebarPanel from './input-panels/ButtonSidebarPanel';
@@ -29,6 +29,8 @@ export default function ConfigurationPanel() {
   const document = useDocument();
   const selectedBlockId = useSelectedBlockId();
   const { setDocument } = useEditorActions();
+  // FitMyJob (2.9): the fields keep their own state, so undo and redo remount the panel.
+  const revision = useRevision();
 
   if (!selectedBlockId) {
     return renderMessage('Click on a block to inspect.');
@@ -39,32 +41,33 @@ export default function ConfigurationPanel() {
   }
 
   const setBlock = (conf: TEditorBlock) => setDocument({ [selectedBlockId]: conf });
+  const panelKey = `${selectedBlockId}:${revision}`;
   const { data, type } = block;
   switch (type) {
     case 'Avatar':
-      return <AvatarSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <AvatarSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Button':
-      return <ButtonSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <ButtonSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'ColumnsContainer':
       return (
-        <ColumnsContainerSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />
+        <ColumnsContainerSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />
       );
     case 'Container':
-      return <ContainerSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <ContainerSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Divider':
-      return <DividerSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <DividerSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Heading':
-      return <HeadingSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <HeadingSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Html':
-      return <HtmlSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <HtmlSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Image':
-      return <ImageSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <ImageSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'EmailLayout':
-      return <EmailLayoutSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <EmailLayoutSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Spacer':
-      return <SpacerSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <SpacerSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     case 'Text':
-      return <TextSidebarPanel key={selectedBlockId} data={data} setData={(data) => setBlock({ type, data })} />;
+      return <TextSidebarPanel key={panelKey} data={data} setData={(data) => setBlock({ type, data })} />;
     default:
       return <pre>{JSON.stringify(block, null, '  ')}</pre>;
   }

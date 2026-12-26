@@ -42,9 +42,21 @@ export default function ColumnsContainerEditor({ style, props }: ColumnsContaine
       props={restProps as React.ComponentProps<typeof BaseColumnsContainer>['props']}
       style={style}
       columns={[
-        <EditorChildrenIds childrenIds={columns?.[0]?.childrenIds} onChange={(change) => updateColumn(0, change)} />,
-        <EditorChildrenIds childrenIds={columns?.[1]?.childrenIds} onChange={(change) => updateColumn(1, change)} />,
-        <EditorChildrenIds childrenIds={columns?.[2]?.childrenIds} onChange={(change) => updateColumn(2, change)} />,
+        <EditorChildrenIds
+          columnIndex={0}
+          childrenIds={columns?.[0]?.childrenIds}
+          onChange={(change) => updateColumn(0, change)}
+        />,
+        <EditorChildrenIds
+          columnIndex={1}
+          childrenIds={columns?.[1]?.childrenIds}
+          onChange={(change) => updateColumn(1, change)}
+        />,
+        <EditorChildrenIds
+          columnIndex={2}
+          childrenIds={columns?.[2]?.childrenIds}
+          onChange={(change) => updateColumn(2, change)}
+        />,
       ]}
     />
   );

@@ -29,7 +29,8 @@ import {
 } from "@/types/admin";
 
 import { createApiClient } from "./apiClient";
-import { downloadCsv, type DownloadResult } from "./download";
+import { downloadCsv, downloadFile, type DownloadResult } from "./download";
+import type { CandidateSegment } from "@/components/admin/users/candidateSegments";
 import type { RecruiterListFilters } from "@/types/recruiterAdmin";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
 import { apiBaseUrl } from "@/config/env";
@@ -232,6 +233,7 @@ export type UserListFilters = {
   skills?: string[];
   jobTitles?: string[];
   dateRange?: { from?: string; to?: string };
+  segments?: CandidateSegment[];
 };
 
 /** Query string for the Users list; the export sends the same one. */
@@ -256,6 +258,9 @@ export const buildUserListParams = (
   }
   if (filters?.dateRange?.from) params.set("dateFrom", filters.dateRange.from);
   if (filters?.dateRange?.to) params.set("dateTo", filters.dateRange.to);
+  if (filters?.segments?.length) {
+    params.set("segments", filters.segments.join(","));
+  }
   return params;
 };
 
@@ -284,10 +289,10 @@ export const deleteUser = async (
 };
 
 /**
- * CSV of the ticked candidates, or (none ticked) of every candidate matching
+ * Excel file of the ticked candidates, or (none ticked) of every candidate matching
  * the search and filters. The server streams it; see api/download.ts.
  */
-export const exportUsersCSV = (
+export const exportUsers = (
   userIds: string[] = [],
   query: { search?: string; filters?: UserListFilters } = {},
   opts?: { signal?: AbortSignal }
@@ -297,10 +302,10 @@ export const exportUsersCSV = (
     : buildUserListParams(query.search, query.filters);
   const qs = params.toString();
   const day = new Date().toISOString().split("T")[0];
-  return downloadCsv(
+  return downloadFile(
     client,
     qs ? `/users/export?${qs}` : "/users/export",
-    `candidates-${day}.csv`,
+    `candidates-${day}.xlsx`,
     opts
   );
 };

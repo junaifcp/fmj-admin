@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ZodError } from 'zod';
 
-import { ToggleButton } from '@mui/material';
+import { Box, Chip, Stack, ToggleButton, Typography } from '@mui/material';
 import { ButtonProps, ButtonPropsDefaults, ButtonPropsSchema } from '@usewaypoint/block-button';
 
 import { UNSUBSCRIBE_MERGE_TAG } from '@/components/admin/marketing/mergeTags';
 
+import { buttonPresets } from '../../../../buttonPresets';
+import { useEditorBrand } from '../../../../EditorServices';
 import MergeTagMenu from '../../../../MergeTagMenu';
 
 import BaseSidebarPanel from './helpers/BaseSidebarPanel';
@@ -20,6 +22,10 @@ type ButtonSidebarPanelProps = {
 };
 export default function ButtonSidebarPanel({ data, setData }: ButtonSidebarPanelProps) {
   const [, setErrors] = useState<ZodError | null>(null);
+  // FitMyJob (2.8): preset chips; the fields keep their own state, so a preset remounts them.
+  const brand = useEditorBrand();
+  const presets = useMemo(() => buttonPresets(brand), [brand]);
+  const [fieldsKey, setFieldsKey] = useState(0);
 
   const updateData = (d: unknown) => {
     const res = ButtonPropsSchema.safeParse(d);
@@ -41,6 +47,40 @@ export default function ButtonSidebarPanel({ data, setData }: ButtonSidebarPanel
 
   return (
     <BaseSidebarPanel title="Button block">
+      <Box data-testid="button-presets">
+        <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
+          Presets
+        </Typography>
+        <Stack direction="row" flexWrap="wrap" gap={1}>
+          {presets.map((p) => (
+            <Chip
+              key={p.key}
+              label={p.label}
+              variant="outlined"
+              size="small"
+              data-testid={`button-preset-${p.key}`}
+              icon={
+                <Box
+                  component="span"
+                  sx={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: p.props.buttonStyle === 'pill' ? 6 : 0.5,
+                    bgcolor: p.props.buttonBackgroundColor,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                />
+              }
+              onClick={() => {
+                updateData({ ...data, props: { ...data.props, ...p.props } });
+                setFieldsKey((k) => k + 1);
+              }}
+            />
+          ))}
+        </Stack>
+      </Box>
+      <React.Fragment key={fieldsKey}>
       <TextInput
         label="Text"
         defaultValue={text}
@@ -96,6 +136,7 @@ export default function ButtonSidebarPanel({ data, setData }: ButtonSidebarPanel
         value={data.style}
         onChange={(style) => updateData({ ...data, style })}
       />
+      </React.Fragment>
     </BaseSidebarPanel>
   );
 }

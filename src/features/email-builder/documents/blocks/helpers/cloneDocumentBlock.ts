@@ -1,4 +1,5 @@
 import { TEditorBlock, TEditorConfiguration } from '../../editor/core';
+import { newBlockId } from '../../editor/fragments';
 
 type TResult = {
   document: TEditorConfiguration;
@@ -8,9 +9,10 @@ type TResult = {
 function cloneChildrenIds(document: TEditorConfiguration, blockIds: string[]): string[] {
   return blockIds.map((blockId) => {
     const newBlock = cloneBlock(document, blockId);
-    const newBlockId = `block-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    document[newBlockId] = newBlock;
-    return newBlockId;
+    // FitMyJob (2.8): newBlockId(), so a Container's children can't share an id.
+    const id = newBlockId();
+    document[id] = newBlock;
+    return id;
   });
 }
 
@@ -45,7 +47,7 @@ function cloneBlock(document: TEditorConfiguration, blockId: string): TEditorBlo
 
 export default function cloneDocumentBlock(originalDocument: TEditorConfiguration, originalBlockId: string): TResult {
   const document = { ...originalDocument };
-  const blockId = `block-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const blockId = newBlockId();
   document[blockId] = cloneBlock(document, originalBlockId);
   return {
     document,

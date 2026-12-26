@@ -118,12 +118,15 @@ export function MergeTagField({
   disabled,
   customVariables,
   allowCustom,
+  softLimit,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   maxLength: number;
+  /** 2.9: past `at` characters the counter turns amber and `message` replaces the hint. */
+  softLimit?: { at: number; message: string };
   placeholder?: string;
   hint?: string;
   required?: boolean;
@@ -133,6 +136,7 @@ export function MergeTagField({
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const over = value.length > maxLength;
+  const long = !over && !!softLimit && value.length > softLimit.at;
 
   const pick = (tag: string) => {
     const el = inputRef.current;
@@ -163,8 +167,12 @@ export function MergeTagField({
         aria-invalid={over || undefined}
       />
       <div className="flex justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">{hint}</span>
-        <span className={cn("tabular-nums", over ? "text-destructive" : "text-muted-foreground")}>
+        <span className={long ? "text-amber-700" : "text-muted-foreground"}>{long ? softLimit?.message : hint}</span>
+        <span
+          className={cn("tabular-nums", over ? "text-destructive" : long ? "text-amber-700" : "text-muted-foreground")}
+          data-testid={`${id}-counter`}
+          data-state={over ? "over" : long ? "long" : "ok"}
+        >
           {value.length}/{maxLength}
         </span>
       </div>

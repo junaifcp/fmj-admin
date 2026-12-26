@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 
 import {
   FileUploadOutlined,
+  PhotoLibraryOutlined,
   VerticalAlignBottomOutlined,
   VerticalAlignCenterOutlined,
   VerticalAlignTopOutlined,
@@ -10,9 +11,11 @@ import {
 import { Alert, Button, CircularProgress, Stack, ToggleButton } from '@mui/material';
 import { ImageProps, ImagePropsSchema } from '@usewaypoint/block-image';
 
-import { useEditorServices } from '../../../../EditorServices';
+import { type ImageSize, type LibraryImage, useEditorServices } from '../../../../EditorServices';
+import { resizeForEmail } from '../../../../resizeImage';
 
 import BaseSidebarPanel from './helpers/BaseSidebarPanel';
+import ImageLibraryDialog from './ImageLibraryDialog';
 import RadioGroupInput from './helpers/inputs/RadioGroupInput';
 import TextDimensionInput from './helpers/inputs/TextDimensionInput';
 import TextInput from './helpers/inputs/TextInput';
@@ -22,6 +25,21 @@ import MultiStylePropertyPanel from './helpers/style-inputs/MultiStylePropertyPa
 // the file's bytes too; this only saves a pointless upload.
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+// FitMyJob (2.8): a bigger file is made smaller first (resizeImage.ts); past this it is
+// too big to open in the browser comfortably.
+const IMAGE_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
+const EMAIL_WIDTH = 600;
+
+/**
+ * FitMyJob (2.8): the width a new picture gets when its size is known: its own width, at
+ * most the email's 600 px less the block's side padding (Outlook ignores max-width, so a
+ * 1,200 px picture would spill out of the email there). The height goes back to auto.
+ */
+function fittedWidth(size: ImageSize | undefined, padding: { left?: number; right?: number } | null | undefined) {
+  if (!size?.width) return undefined;
+  const room = EMAIL_WIDTH - (padding?.left ?? 0) - (padding?.right ?? 0);
+  return Math.max(1, Math.min(size.width, room));
+}
 
 type ImageSidebarPanelProps = {
   data: ImageProps;
@@ -35,6 +53,8 @@ export default function ImageSidebarPanel({ data, setData }: ImageSidebarPanelPr
   const [uploadError, setUploadError] = useState<string | null>(null);
   // The URL field keeps its own text; a new key shows an uploaded URL in it.
   const [urlFieldKey, setUrlFieldKey] = useState(0);
+  const { listImages } = useEditorServices();
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const updateData = (d: unknown) => {
     const res = ImagePropsSchema.safeParse(d);
@@ -47,21 +67,41 @@ export default function ImageSidebarPanel({ data, setData }: ImageSidebarPanelPr
   };
 
   const url = data.props?.url ?? '';
+  const alt = data.props?.alt ?? '';
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file || !onUploadImage) {
+  // A new picture: its URL and, when its size is known, its width (fittedWidth) with an
+  // auto height, so it isn't stretched to the old picture's shape. Unknown: the block's
+  // width and height stay.
+  const applyImage = (imageUrl: string, size?: ImageSize) => {
+    const width = fittedWidth(size, data.style?.padding);
+    updateData({ ...data, props: { ...data.props, url: imageUrl, ...(width ? { width, height: null } : {}) } });
+    setUrlFieldKey((k) => k + 1);
+  };
+
+  const handleFile = async (picked: File | undefined) => {
+    if (!picked || !onUploadImage) {
       return;
     }
     setUploadError(null);
-    if (!IMAGE_TYPES.includes(file.type) || file.size > IMAGE_MAX_BYTES) {
-      setUploadError('Use a PNG, JPEG, GIF or WebP image of 2 MB or less.');
+    if (!IMAGE_TYPES.includes(picked.type) || picked.size > IMAGE_MAX_SOURCE_BYTES) {
+      setUploadError('Use a PNG, JPEG, GIF or WebP image.');
       return;
     }
     setUploading(true);
     try {
-      const uploaded = await onUploadImage(file);
-      updateData({ ...data, props: { ...data.props, url: uploaded } });
-      setUrlFieldKey((k) => k + 1);
+      // FitMyJob (2.8): big pictures are made email-sized before the upload.
+      const { file, width, height } = await resizeForEmail(picked);
+      if (file.size > IMAGE_MAX_BYTES) {
+        setUploadError(
+          file.type === 'image/gif'
+            ? 'This GIF is over 2 MB. GIFs are not resized (they may move); use a smaller one.'
+            : 'Even made smaller, this image is over 2 MB. Use a smaller one.',
+        );
+        return;
+      }
+      const size = width ? { width, height } : undefined;
+      const uploaded = await onUploadImage(file, size);
+      applyImage(uploaded, size);
     } catch (err) {
       setUploadError(err instanceof Error && err.message ? err.message : 'The upload failed. Try again.');
     } finally {
@@ -96,6 +136,26 @@ export default function ImageSidebarPanel({ data, setData }: ImageSidebarPanelPr
           {uploadError && <Alert severity="error">{uploadError}</Alert>}
         </Stack>
       )}
+      {listImages && (
+        <>
+          <Button
+            variant="outlined"
+            startIcon={<PhotoLibraryOutlined />}
+            onClick={() => setLibraryOpen(true)}
+            data-testid="open-image-library"
+          >
+            Choose from library
+          </Button>
+          <ImageLibraryDialog
+            open={libraryOpen}
+            onClose={() => setLibraryOpen(false)}
+            onPick={(image: LibraryImage) => {
+              setLibraryOpen(false);
+              applyImage(image.url, image.width ? { width: image.width, height: image.height ?? undefined } : undefined);
+            }}
+          />
+        </>
+      )}
       <TextInput
         key={urlFieldKey}
         label="Source URL"
@@ -111,11 +171,19 @@ export default function ImageSidebarPanel({ data, setData }: ImageSidebarPanelPr
         }}
       />
 
-      <TextInput
-        label="Alt text"
-        defaultValue={data.props?.alt ?? ''}
-        onChange={(alt) => updateData({ ...data, props: { ...data.props, alt } })}
-      />
+      <Stack spacing={1}>
+        <TextInput
+          label="Alt text"
+          defaultValue={alt}
+          helperText="Describe the picture for people who can't see it"
+          onChange={(alt) => updateData({ ...data, props: { ...data.props, alt } })}
+        />
+        {alt.trim() === '' && (
+          <Alert severity="warning" data-testid="alt-missing">
+            No alt text. Screen readers, and mail apps that block pictures, show nothing here.
+          </Alert>
+        )}
+      </Stack>
       <TextInput
         label="Click through URL"
         defaultValue={data.props?.linkHref ?? ''}
@@ -126,11 +194,13 @@ export default function ImageSidebarPanel({ data, setData }: ImageSidebarPanelPr
       />
       <Stack direction="row" spacing={2}>
         <TextDimensionInput
+          key={`w-${urlFieldKey}`}
           label="Width"
           defaultValue={data.props?.width}
           onChange={(width) => updateData({ ...data, props: { ...data.props, width } })}
         />
         <TextDimensionInput
+          key={`h-${urlFieldKey}`}
           label="Height"
           defaultValue={data.props?.height}
           onChange={(height) => updateData({ ...data, props: { ...data.props, height } })}
