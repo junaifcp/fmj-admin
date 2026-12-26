@@ -4,6 +4,7 @@ import { MonitorOutlined, PhoneIphoneOutlined } from '@mui/icons-material';
 import { Box, Stack, SxProps, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
 import { Reader } from '@usewaypoint/email-builder';
 
+import EditorDndProvider from '../../dnd/EditorDndProvider';
 import EditorBlock from '../../documents/editor/EditorBlock';
 import {
   useDocument,
@@ -17,10 +18,12 @@ import DownloadJson from './DownloadJson';
 import ImportJson from './ImportJson';
 import JsonPanel from './JsonPanel';
 import MainTabsGroup from './MainTabsGroup';
+import UndoRedoButtons from './UndoRedoButtons';
 
 // FitMyJob change: no samples toggle, share button or HTML panel, and the canvas fills
 // the editor container (upstream: 100vh). The canvas carries `fmj-email-canvas`, where
 // editor.css undoes the admin's Tailwind reset so the email looks as it will be sent.
+// 2.9: Undo and Redo in the toolbar, and drag-and-drop on the canvas.
 export default function TemplatePanel() {
   const document = useDocument();
   const selectedMainTab = useSelectedMainTab();
@@ -57,9 +60,11 @@ export default function TemplatePanel() {
     switch (selectedMainTab) {
       case 'editor':
         return (
-          <Box sx={mainBoxSx} className="fmj-email-canvas">
-            <EditorBlock id="root" />
-          </Box>
+          <EditorDndProvider>
+            <Box sx={mainBoxSx} className="fmj-email-canvas">
+              <EditorBlock id="root" />
+            </Box>
+          </EditorDndProvider>
         );
       case 'preview':
         return (
@@ -85,15 +90,23 @@ export default function TemplatePanel() {
           position: 'sticky',
           top: 0,
           zIndex: 'appBar',
-          px: 1,
+          px: { xs: 0.5, sm: 1 },
         }}
         direction="row"
         justifyContent="space-between"
         alignItems="center"
       >
-        <Stack px={1} direction="row" gap={1} width="100%" justifyContent="space-between" alignItems="center">
-          <Stack direction="row" spacing={1}>
+        <Stack
+          px={{ xs: 0, sm: 1 }}
+          direction="row"
+          gap={1}
+          width="100%"
+          justifyContent="space-between"
+          alignItems="center"
+        >
+          <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} alignItems="center">
             <MainTabsGroup />
+            <UndoRedoButtons />
           </Stack>
           {/* FitMyJob: hidden on a phone, where the canvas is already phone-width, so the
               inspector toggle stays on screen. */}

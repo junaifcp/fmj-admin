@@ -13,6 +13,7 @@
 // campaign, so coming back opens where the admin left off. A scheduled campaign keeps its
 // template and audience (the API answers 409 NOT_EDITABLE): those steps are locked, with
 // Unschedule. Times are typed and shown in IST; the API gets UTC ISO strings.
+// Review shows the Email check (2.10) for the template with this subject and preheader.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,6 +61,7 @@ import { AudienceFilters } from "@/components/admin/marketing/AudienceFilters";
 import { AudienceCountCard } from "@/components/admin/marketing/AudienceCountCard";
 import { CampaignStatusBadge } from "@/components/admin/marketing/CampaignStatusBadge";
 import { ContactListPicker } from "@/components/admin/marketing/ContactListPicker";
+import { EmailCheckSummary } from "@/components/admin/marketing/EmailCheckPanel";
 import { EmailPreviewPanel } from "@/components/admin/marketing/EmailPreviewPanel";
 import { LeaveGuardDialog } from "@/components/admin/marketing/LeaveGuardDialog";
 import { MarketingErrorNotice } from "@/components/admin/marketing/MarketingErrorNotice";
@@ -103,7 +105,10 @@ import {
 } from "@/components/admin/marketing/campaignWizard";
 import { emptyCellText } from "@/components/admin/marketing/sampleFile";
 import { describeMarketingError, fieldErrorsOf, stableStringify, type PreviewDevice } from "@/components/admin/marketing/marketingText";
-import { MARKETING_PATHS, campaignEditPath, campaignReportPath } from "@/components/admin/marketing/paths";
+import { MARKETING_PATHS, campaignEditPath, campaignReportPath, templateEditPath } from "@/components/admin/marketing/paths";
+import { useClosedJobs } from "@/components/admin/marketing/useEmailCheck";
+import { checkEmail } from "@/features/email-builder/emailCheck";
+import type { TEditorConfiguration } from "@/features/email-builder/documents/editor/core";
 
 const NEW = "new";
 const EDITABLE = ["draft", "scheduled"];
@@ -563,6 +568,25 @@ export default function CampaignWizardPage() {
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
+
+  // The Email check (2.10): the template with this campaign's subject and preheader, the
+  // render's warnings and size, and the jobs that closed. Read only; nothing is blocked.
+  const checkDocument = step === 2 ? (fullTemplate?.document as TEditorConfiguration | undefined) : undefined;
+  const closedJobs = useClosedJobs(checkDocument, step === 2);
+  const checkIssues = useMemo(
+    () =>
+      checkDocument
+        ? checkEmail({
+            document: checkDocument,
+            subject: draft.subject,
+            preheader: draft.preheader,
+            serverWarnings: renderQuery.data?.warnings,
+            sizeBytes: renderQuery.data?.sizeBytes,
+            closedJobUrls: closedJobs.closed,
+          })
+        : null,
+    [checkDocument, draft.subject, draft.preheader, renderQuery.data, closedJobs.closed]
+  );
 
   // Columns that get no values (2.6): the list's missing ones, or every custom variable
   // for FitMyJob users. Shown on Audience and again on Review; nothing is blocked.
@@ -1258,6 +1282,13 @@ export default function CampaignWizardPage() {
                 <AlertTitle>The SES sender isn't set up yet — see Overview</AlertTitle>
                 <AlertDescription>{overview.data.configProblem}</AlertDescription>
               </Alert>
+            )}
+            {checkIssues && (
+              <EmailCheckSummary
+                issues={checkIssues}
+                checking={renderQuery.isFetching || closedJobs.checking}
+                templatePath={draft.templateId ? templateEditPath(draft.templateId) : undefined}
+              />
             )}
             <Button type="button" variant="outline" className="w-full" onClick={() => setTestOpen(true)}>
               <Send className="mr-1 h-4 w-4" /> Send test

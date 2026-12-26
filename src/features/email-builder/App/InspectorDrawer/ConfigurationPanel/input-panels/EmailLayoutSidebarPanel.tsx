@@ -11,6 +11,7 @@ import BaseSidebarPanel from './helpers/BaseSidebarPanel';
 import ColorInput, { NullableColorInput } from './helpers/inputs/ColorInput';
 import { NullableFontFamily } from './helpers/inputs/FontFamily';
 import SliderInput from './helpers/inputs/SliderInput';
+import ThemeRow from './ThemeRow';
 
 type EmailLayoutSidebarFieldsProps = {
   data: EmailLayoutProps;
@@ -18,6 +19,8 @@ type EmailLayoutSidebarFieldsProps = {
 };
 export default function EmailLayoutSidebarFields({ data, setData }: EmailLayoutSidebarFieldsProps) {
   const [, setErrors] = useState<ZodError | null>(null);
+  // FitMyJob (2.8): the fields keep their own state, so a theme remounts them.
+  const [fieldsKey, setFieldsKey] = useState(0);
 
   const updateData = (d: unknown) => {
     const res = EmailLayoutPropsSchema.safeParse(d);
@@ -31,6 +34,8 @@ export default function EmailLayoutSidebarFields({ data, setData }: EmailLayoutS
 
   return (
     <BaseSidebarPanel title="Global">
+      <ThemeRow onApplied={() => setFieldsKey((k) => k + 1)} />
+      <React.Fragment key={fieldsKey}>
       <ColorInput
         label="Backdrop color"
         defaultValue={data.backdropColor ?? '#F5F5F5'}
@@ -59,7 +64,7 @@ export default function EmailLayoutSidebarFields({ data, setData }: EmailLayoutS
       />
       <NullableFontFamily
         label="Font family"
-        defaultValue="MODERN_SANS"
+        defaultValue={data.fontFamily ?? 'MODERN_SANS'}
         onChange={(fontFamily) => updateData({ ...data, fontFamily })}
       />
       <ColorInput
@@ -67,6 +72,7 @@ export default function EmailLayoutSidebarFields({ data, setData }: EmailLayoutS
         defaultValue={data.textColor ?? '#262626'}
         onChange={(textColor) => updateData({ ...data, textColor })}
       />
+      </React.Fragment>
     </BaseSidebarPanel>
   );
 }

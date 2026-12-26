@@ -23,7 +23,8 @@ export default function MainTabsGroup() {
   };
 
   return (
-    <Tabs value={selectedMainTab} onChange={handleChange}>
+    // FitMyJob (2.9): narrower icon tabs on a phone, so Undo and Redo fit in the toolbar.
+    <Tabs value={selectedMainTab} onChange={handleChange} sx={{ '& .MuiTab-root': { minWidth: { xs: 52, sm: 90 } } }}>
       <Tab
         value="editor"
         aria-label="Edit"

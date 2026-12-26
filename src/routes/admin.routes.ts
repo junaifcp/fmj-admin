@@ -103,6 +103,7 @@ const MarketingTemplateEditor = lazyWithReload(
   () => import("@/pages/admin/marketing/TemplateEditorPage")
 );
 const MarketingTemplates = lazyWithReload(() => import("@/pages/admin/marketing/TemplatesPage"));
+const MarketingBrandKit = lazyWithReload(() => import("@/pages/admin/marketing/BrandKitPage"));
 const MarketingCampaignWizard = lazyWithReload(
   () => import("@/pages/admin/marketing/CampaignWizardPage")
 );
@@ -372,6 +373,10 @@ export const adminLayoutRoutes: RouteConfig = {
     {
       path: "marketing/templates/:id/edit",
       element: MarketingTemplateEditor,
+    },
+    {
+      path: "marketing/brand",
+      element: MarketingBrandKit,
     },
     {
       path: "marketing/campaigns",

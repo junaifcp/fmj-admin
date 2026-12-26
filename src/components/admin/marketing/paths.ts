@@ -2,6 +2,7 @@
 export const MARKETING_PATHS = {
   overview: "/admin/marketing",
   templates: "/admin/marketing/templates",
+  brandKit: "/admin/marketing/brand",
   campaigns: "/admin/marketing/campaigns",
   contactLists: "/admin/marketing/contact-lists",
   suppression: "/admin/marketing/suppression",

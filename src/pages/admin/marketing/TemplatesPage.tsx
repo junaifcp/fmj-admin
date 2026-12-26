@@ -1,9 +1,22 @@
-// Email marketing (docs/email-marketing-ses 2.2): every template, with a preview. Create
-// from a starter, edit, duplicate, archive and restore. /admin/marketing/templates
-import React, { useEffect, useMemo, useState } from "react";
+// Email marketing (docs/email-marketing-ses 2.2, 2.7): every template, as a list with a
+// preview or as a grid of thumbnails, filtered by status, category and name. New template
+// opens the starter gallery (lazy). Edit, duplicate, archive and restore.
+// /admin/marketing/templates
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Copy, Loader2, MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Copy,
+  LayoutGrid,
+  List,
+  Loader2,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,14 +32,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -34,24 +39,43 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { marketingAdminApi, marketingErrorOf } from "@/api/marketingAdmin";
-import { STARTERS, type StarterKey } from "@/features/email-builder/starters";
+import { lazyWithReload } from "@/routes/lazyWithReload";
 import { MarketingErrorNotice } from "@/components/admin/marketing/MarketingErrorNotice";
 import { describeMarketingError } from "@/components/admin/marketing/marketingText";
 import { TemplatePreview } from "@/components/admin/marketing/TemplatePreview";
-import { MARKETING_PATHS, templateEditPath } from "@/components/admin/marketing/paths";
-import type { MarketingTemplateStatus, MarketingTemplateSummary } from "@/types/marketing";
+import { templateEditPath } from "@/components/admin/marketing/paths";
+import { useInView } from "@/components/admin/marketing/useInView";
+import {
+  MARKETING_TEMPLATE_CATEGORIES,
+  TEMPLATE_CATEGORY_LABELS,
+  type MarketingTemplateCategory,
+  type MarketingTemplateStatus,
+  type MarketingTemplateSummary,
+} from "@/types/marketing";
 import { formatIst, formatRelativeIst } from "@/utils/ist";
 
+// The gallery brings react-dom/server and every starter: it loads when first opened.
+const StarterGallery = lazyWithReload(() => import("@/components/admin/marketing/StarterGallery"));
+
 const PAGE_SIZE = 20;
-const NAME_MAX = 120;
 const WIDE_QUERY = "(min-width: 1024px)";
+const VIEW_KEY = "fmj-admin:marketing-templates-view";
+type View = "list" | "grid";
+
+function readView(): View {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list";
+  } catch {
+    return "list";
+  }
+}
 
 /** True at Tailwind's `lg` and up, where the preview sits beside the table. */
 function useWide(): boolean {
@@ -65,81 +89,106 @@ function useWide(): boolean {
   return wide;
 }
 
-function NewTemplateDialog({
-  open,
-  onOpenChange,
-  initialStarter,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  initialStarter: StarterKey;
-}) {
-  const navigate = useNavigate();
-  const [starter, setStarter] = useState<StarterKey>(initialStarter);
-  const [name, setName] = useState("");
-  useEffect(() => {
-    if (open) {
-      setStarter(initialStarter);
-      setName("");
-    }
-  }, [open, initialStarter]);
-
-  const trimmed = name.trim();
-  const create = () => {
-    if (!trimmed || trimmed.length > NAME_MAX) return;
-    const qs = new URLSearchParams({ starter, name: trimmed });
-    navigate(`${MARKETING_PATHS.templates}/new?${qs.toString()}`);
-  };
-
+function CategoryBadge({ category }: { category?: MarketingTemplateCategory | null }) {
+  if (!category) return null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>New template</DialogTitle>
-          <DialogDescription>Pick a starting point. You can change everything in the editor.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Starter">
-          {STARTERS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              role="radio"
-              aria-checked={starter === s.key}
-              onClick={() => setStarter(s.key)}
-              className={cn(
-                "rounded-md border p-3 text-left transition-colors hover:bg-muted/60",
-                starter === s.key ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input"
-              )}
-            >
-              <span className="block text-sm font-semibold">{s.label}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{s.description}</span>
-            </button>
-          ))}
+    <Badge variant="secondary" className="shrink-0 font-normal" data-testid="category-chip">
+      {TEMPLATE_CATEGORY_LABELS[category] ?? category}
+    </Badge>
+  );
+}
+
+function TemplateMenu({
+  template: t,
+  onEdit,
+  onDuplicate,
+  onArchive,
+  onRestore,
+  busy,
+}: {
+  template: MarketingTemplateSummary;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onArchive: () => void;
+  onRestore: () => void;
+  busy: { duplicate: boolean; restore: boolean };
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${t.name}`}>
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onEdit}>
+          <Pencil className="mr-2 h-4 w-4" /> Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onDuplicate} disabled={busy.duplicate}>
+          <Copy className="mr-2 h-4 w-4" /> Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {t.status === "active" ? (
+          <DropdownMenuItem onSelect={onArchive}>
+            <Archive className="mr-2 h-4 w-4" /> Archive
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={onRestore} disabled={busy.restore}>
+            <ArchiveRestore className="mr-2 h-4 w-4" /> Restore
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A grid card: the server render as a thumbnail (once in view), name, category, description. */
+function TemplateGridCard({
+  template: t,
+  onOpen,
+  menu,
+}: {
+  template: MarketingTemplateSummary;
+  onOpen: () => void;
+  menu: React.ReactNode;
+}) {
+  const [ref, seen] = useInView<HTMLDivElement>();
+  return (
+    <div ref={ref} className="flex flex-col overflow-hidden rounded-lg border bg-card" data-testid="template-card">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="h-[240px] overflow-hidden border-b bg-slate-100 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`Edit ${t.name}`}
+      >
+        {/* The frame would take the click (and open the email's links), as in the wizard's picker. */}
+        <div className="pointer-events-none h-full" aria-hidden>
+          {seen ? (
+            <TemplatePreview templateId={t._id} showInboxLine={false} maxHeight={224} />
+          ) : (
+            <Skeleton className="h-full w-full rounded-none" />
+          )}
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="new-template-name">Name</Label>
-          <Input
-            id="new-template-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-            placeholder="Weekly job alert"
-            autoFocus
-          />
-          <p className={cn("text-xs", trimmed.length > NAME_MAX ? "text-destructive" : "text-muted-foreground")}>
-            Only admins see the name. {trimmed.length}/{NAME_MAX}
-          </p>
+      </button>
+      <div className="flex items-start gap-2 px-3 py-2.5">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-sm font-semibold">{t.name}</p>
+            {t.status === "archived" && <Badge variant="outline">Archived</Badge>}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <CategoryBadge category={t.category} />
+            <span title={formatIst(t.updatedAt)}>Updated {formatRelativeIst(t.updatedAt)}</span>
+          </div>
+          {t.description && (
+            <p className="line-clamp-2 text-xs text-muted-foreground" data-testid="template-description">
+              {t.description}
+            </p>
+          )}
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={create} disabled={!trimmed || trimmed.length > NAME_MAX}>
-            Open the editor
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {menu}
+      </div>
+    </div>
   );
 }
 
@@ -149,19 +198,31 @@ export default function TemplatesPage() {
   const wide = useWide();
 
   const [status, setStatus] = useState<MarketingTemplateStatus>("active");
+  const [category, setCategory] = useState<MarketingTemplateCategory | null>(null);
+  const [view, setViewState] = useState<View>(readView);
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // Private mode: the choice lasts until the page is left.
+    }
+  };
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const [newStarter, setNewStarter] = useState<StarterKey>("job_alert");
+  // Mounted from the first opening on, so closing keeps its animation.
+  const [galleryMounted, setGalleryMounted] = useState(false);
   const [toArchive, setToArchive] = useState<MarketingTemplateSummary | null>(null);
   const [params, setParams] = useSearchParams();
 
   // ?new=1 (the overview's quick action, 2.5) opens New template once, then leaves the address clean.
   useEffect(() => {
     if (params.get("new") !== "1") return;
+    setGalleryMounted(true);
     setNewOpen(true);
     const next = new URLSearchParams(params);
     next.delete("new");
@@ -173,9 +234,9 @@ export default function TemplatesPage() {
     const id = window.setTimeout(() => setSearch(searchText.trim()), 300);
     return () => window.clearTimeout(id);
   }, [searchText]);
-  useEffect(() => setPage(1), [status, search]);
+  useEffect(() => setPage(1), [status, search, category]);
 
-  const filters = { status, search, page, limit: PAGE_SIZE };
+  const filters = { status, category, search, page, limit: PAGE_SIZE };
   const list = useQuery({
     queryKey: ["marketing-templates", filters],
     queryFn: () => marketingAdminApi.listTemplates(filters),
@@ -187,13 +248,13 @@ export default function TemplatesPage() {
 
   // On a wide screen the first row is previewed until the admin picks another.
   useEffect(() => {
-    if (!wide || list.isPlaceholderData) return;
+    if (!wide || view !== "list" || list.isPlaceholderData) return;
     if (!items.length) {
       setSelectedId(null);
       return;
     }
     if (!selectedId || !items.some((t) => t._id === selectedId)) setSelectedId(items[0]._id);
-  }, [wide, items, selectedId, list.isPlaceholderData]);
+  }, [wide, view, items, selectedId, list.isPlaceholderData]);
 
   const selected = items.find((t) => t._id === selectedId) ?? null;
 
@@ -234,12 +295,29 @@ export default function TemplatesPage() {
     setSelectedId(t._id);
     if (!wide) setSheetOpen(true);
   };
-  const startNew = (starter: StarterKey) => {
-    setNewStarter(starter);
+  const startNew = () => {
+    setGalleryMounted(true);
     setNewOpen(true);
   };
+  const menuFor = (t: MarketingTemplateSummary) => (
+    <TemplateMenu
+      template={t}
+      onEdit={() => navigate(templateEditPath(t._id))}
+      onDuplicate={() => duplicate.mutate(t)}
+      onArchive={() => setToArchive(t)}
+      onRestore={() => restore.mutate(t)}
+      busy={{ duplicate: duplicate.isPending, restore: restore.isPending }}
+    />
+  );
+  const emptyText = search
+    ? `No templates match "${search}".`
+    : category
+      ? `No ${status === "archived" ? "archived " : ""}${TEMPLATE_CATEGORY_LABELS[category]} templates.`
+      : status === "archived"
+        ? "No archived templates."
+        : "No templates.";
 
-  const noTemplatesAtAll = !list.isLoading && total === 0 && !search && status === "active";
+  const noTemplatesAtAll = !list.isLoading && total === 0 && !search && !category && status === "active";
 
   return (
     <div className="space-y-6">
@@ -248,18 +326,34 @@ export default function TemplatesPage() {
           <h1 className="text-3xl font-sans font-extrabold tracking-tight">Templates</h1>
           <p className="mt-1 text-muted-foreground">Email designs for campaigns. A campaign keeps its own copy once it sends.</p>
         </div>
-        <Button onClick={() => startNew("job_alert")}>
+        <Button onClick={startNew}>
           <Plus className="mr-1 h-4 w-4" /> New template
         </Button>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={status} onValueChange={(v) => setStatus(v as MarketingTemplateStatus)}>
-          <TabsList>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="archived">Archived</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-2">
+          <Tabs value={status} onValueChange={(v) => setStatus(v as MarketingTemplateStatus)}>
+            <TabsList>
+              <TabsTrigger value="active">Active</TabsTrigger>
+              <TabsTrigger value="archived">Archived</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <ToggleGroup
+            type="single"
+            value={view}
+            onValueChange={(v) => v && setView(v as View)}
+            aria-label="Show templates as"
+            className="rounded-md border p-0.5"
+          >
+            <ToggleGroupItem value="list" aria-label="List" size="sm" className="h-8 px-2" data-testid="view-list">
+              <List className="h-4 w-4" />
+            </ToggleGroupItem>
+            <ToggleGroupItem value="grid" aria-label="Grid" size="sm" className="h-8 px-2" data-testid="view-grid">
+              <LayoutGrid className="h-4 w-4" />
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -272,22 +366,73 @@ export default function TemplatesPage() {
         </div>
       </div>
 
+      <div className="-mx-1 flex flex-wrap gap-1.5 px-1" role="radiogroup" aria-label="Category">
+        {[null, ...MARKETING_TEMPLATE_CATEGORIES].map((c) => (
+          <button
+            key={c ?? "all"}
+            type="button"
+            role="radio"
+            aria-checked={category === c}
+            data-testid={`category-${c ?? "all"}`}
+            onClick={() => setCategory(c)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+              category === c
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input bg-background text-muted-foreground hover:bg-muted"
+            )}
+          >
+            {c ? TEMPLATE_CATEGORY_LABELS[c] : "All"}
+          </button>
+        ))}
+      </div>
+
       {list.isError ? (
         <MarketingErrorNotice error={marketingErrorOf(list.error)} />
       ) : noTemplatesAtAll ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
             <p className="text-muted-foreground" data-testid="templates-empty">
-              No templates yet — start from a Job alert or Newsletter.
+              No templates yet. Start from one of the designed starters.
             </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={() => startNew("job_alert")}>Start from Job alert</Button>
-              <Button variant="outline" onClick={() => startNew("newsletter")}>
-                Start from Newsletter
-              </Button>
-            </div>
+            <Button onClick={startNew}>Browse starters</Button>
           </CardContent>
         </Card>
+      ) : view === "grid" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="template-grid">
+            {list.isLoading &&
+              Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-[320px] w-full" />)}
+            {items.map((t) => (
+              <TemplateGridCard
+                key={t._id}
+                template={t}
+                onOpen={() => navigate(templateEditPath(t._id))}
+                menu={menuFor(t)}
+              />
+            ))}
+          </div>
+          {!list.isLoading && items.length === 0 && (
+            <Card>
+              <CardContent className="py-10 text-center text-muted-foreground">{emptyText}</CardContent>
+            </Card>
+          )}
+          {total > PAGE_SIZE && (
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>
+                Page {page} of {pages} · {total} templates
+              </span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  Previous
+                </Button>
+                <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_420px]">
           <Card className="min-w-0 overflow-hidden">
@@ -315,7 +460,7 @@ export default function TemplatesPage() {
                 {!list.isLoading && items.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                      {search ? `No templates match "${search}".` : status === "archived" ? "No archived templates." : "No templates."}
+                      {emptyText}
                     </TableCell>
                   </TableRow>
                 )}
@@ -328,10 +473,22 @@ export default function TemplatesPage() {
                     className={cn("cursor-pointer", wide && t._id === selectedId && "bg-muted/70 hover:bg-muted/70")}
                   >
                     <TableCell className="max-w-0">
-                      <p className="truncate font-medium">{t.name}</p>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <p className="truncate font-medium">{t.name}</p>
+                        <CategoryBadge category={t.category} />
+                      </div>
                       <p className="truncate text-xs text-muted-foreground" title={t.subject}>
                         {t.subject}
                       </p>
+                      {t.description && (
+                        <p
+                          className="truncate text-xs italic text-muted-foreground/80"
+                          title={t.description}
+                          data-testid="template-description"
+                        >
+                          {t.description}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">v{t.version}</TableCell>
                     <TableCell className="text-sm text-muted-foreground" title={formatIst(t.updatedAt)}>
@@ -343,33 +500,7 @@ export default function TemplatesPage() {
                     >
                       {t.lastUsedAt ? formatRelativeIst(t.lastUsedAt) : "Never"}
                     </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${t.name}`}>
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => navigate(templateEditPath(t._id))}>
-                            <Pencil className="mr-2 h-4 w-4" /> Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => duplicate.mutate(t)} disabled={duplicate.isPending}>
-                            <Copy className="mr-2 h-4 w-4" /> Duplicate
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {t.status === "active" ? (
-                            <DropdownMenuItem onSelect={() => setToArchive(t)}>
-                              <Archive className="mr-2 h-4 w-4" /> Archive
-                            </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem onSelect={() => restore.mutate(t)} disabled={restore.isPending}>
-                              <ArchiveRestore className="mr-2 h-4 w-4" /> Restore
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>{menuFor(t)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -391,7 +522,7 @@ export default function TemplatesPage() {
             )}
           </Card>
 
-          {wide && (
+          {wide && view === "list" && (
             <aside className="sticky top-20 hidden space-y-3 lg:block" aria-label="Template preview" data-testid="preview-pane">
               {selected ? (
                 <>
@@ -448,7 +579,11 @@ export default function TemplatesPage() {
         </Sheet>
       )}
 
-      <NewTemplateDialog open={newOpen} onOpenChange={setNewOpen} initialStarter={newStarter} />
+      {galleryMounted && (
+        <Suspense fallback={null}>
+          <StarterGallery open={newOpen} onOpenChange={setNewOpen} />
+        </Suspense>
+      )}
 
       <AlertDialog open={!!toArchive} onOpenChange={(o) => !o && !archive.isPending && setToArchive(null)}>
         <AlertDialogContent>
