@@ -23,16 +23,9 @@ import EmailLayoutEditor from '../blocks/EmailLayout/EmailLayoutEditor';
 import EmailLayoutPropsSchema from '../blocks/EmailLayout/EmailLayoutPropsSchema';
 import EditorBlockWrapper from '../blocks/helpers/block-wrappers/EditorBlockWrapper';
 
-// FitMyJob change: an inline placeholder for an Image block without a URL (upstream
-// loads one from placehold.co). It is shown in the editor only and never saved.
-const IMAGE_PLACEHOLDER =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300">' +
-      '<rect width="600" height="300" fill="#F1F5F9"/>' +
-      '<text x="300" y="158" font-family="Arial, sans-serif" font-size="22" fill="#94A3B8" text-anchor="middle">' +
-      'Upload an image or paste its URL</text></svg>'
-  );
+// FitMyJob change: an inline placeholder for an Image block without a URL, shown in the
+// editor only and never saved.
+import { IMAGE_PLACEHOLDER } from './imagePlaceholder';
 
 const EDITOR_DICTIONARY = buildBlockConfigurationDictionary({
   Avatar: {

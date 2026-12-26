@@ -10,6 +10,8 @@ import type {
   AudienceCount,
   AudienceSampleRow,
   AudienceSpec,
+  BrandKit,
+  BrandKitFields,
   ContactListFields,
   ContactListPreview,
   MarketingApiError,
@@ -24,6 +26,7 @@ import type {
   MarketingRecipientRow,
   MarketingSuppressionRow,
   MarketingTemplate,
+  MarketingTemplateCategory,
   MarketingTemplateInput,
   MarketingTemplateStatus,
   MarketingTemplateSummary,
@@ -34,6 +37,13 @@ import type {
   TestSendRequest,
   TestSendResult,
   UploadedImage,
+  ImagePage,
+  JobCardItem,
+  SavedSection,
+  SectionCategory,
+  SectionInput,
+  TemplateVersion,
+  TemplateVersionSummary,
 } from "@/types/marketing";
 
 const client = createApiClient({
@@ -72,6 +82,7 @@ export const marketingAdminApi = {
   /** Last edited first. Without `status`, both states; `search` is any part of the name. */
   async listTemplates(params: {
     status?: MarketingTemplateStatus;
+    category?: MarketingTemplateCategory | null;
     search?: string;
     page?: number;
     limit?: number;
@@ -79,6 +90,7 @@ export const marketingAdminApi = {
     const res = await client.get("/templates", {
       params: {
         status: params.status || undefined,
+        category: params.category || undefined,
         search: params.search?.trim() || undefined,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
@@ -101,6 +113,21 @@ export const marketingAdminApi = {
   /** Any of the create fields; the version goes up on every save. */
   async updateTemplate(id: string, patch: Partial<MarketingTemplateInput>): Promise<MarketingTemplate> {
     const res = await client.put(`/templates/${enc(id)}`, patch);
+    return res.data.data;
+  },
+  /** The template's saves, newest first (1.8; the newest 50 are kept, from 1.8 on). */
+  async listTemplateVersions(
+    id: string,
+    params: { page?: number; limit?: number } = {}
+  ): Promise<Paged<TemplateVersionSummary>> {
+    const res = await client.get(`/templates/${enc(id)}/versions`, {
+      params: { page: params.page ?? 1, limit: params.limit ?? 20 },
+    });
+    return res.data.data;
+  },
+  /** One save with its design. 404 for an unknown template or version. */
+  async getTemplateVersion(id: string, version: number): Promise<TemplateVersion> {
+    const res = await client.get(`/templates/${enc(id)}/versions/${enc(String(version))}`);
     return res.data.data;
   },
 
@@ -134,9 +161,14 @@ export const marketingAdminApi = {
     const res = await client.post("/test-send", req, { timeout: 60_000 });
     return res.data.data.results;
   },
-  /** PNG, JPEG, GIF or WebP up to 2 MB (400 BAD_IMAGE); 503 without the CDN. */
-  async uploadImage(file: File): Promise<UploadedImage> {
+  /**
+   * PNG, JPEG, GIF or WebP up to 2 MB (400 BAD_IMAGE); 503 without the CDN. The size is
+   * recorded in the image library (1.7); it must be whole pixels.
+   */
+  async uploadImage(file: File, size?: { width?: number; height?: number }): Promise<UploadedImage> {
     const form = new FormData();
+    if (size?.width) form.append("width", String(Math.round(size.width)));
+    if (size?.height) form.append("height", String(Math.round(size.height)));
     form.append("image", file);
     const res = await client.post("/images", form, {
       // The browser sets the multipart boundary; the client's JSON default must not apply.
@@ -144,6 +176,70 @@ export const marketingAdminApi = {
       timeout: 60_000,
     });
     return res.data.data;
+  },
+
+  // ---------- brand kit (1.7) ----------
+
+  /** The saved kit, or the defaults with `saved: false`. */
+  async getBrandKit(): Promise<BrandKit> {
+    const res = await client.get("/brand-kit");
+    return res.data.data;
+  },
+  /** The whole kit; 400 VALIDATION_ERROR (details) for a bad colour, font, style or link. */
+  async updateBrandKit(kit: BrandKitFields): Promise<BrandKit> {
+    const res = await client.put("/brand-kit", kit);
+    return res.data.data;
+  },
+
+  // ---------- image library, job cards (1.7) and sections (1.8) ----------
+
+  /** Earlier uploads, newest first; hidden ones are left out. `search` is part of the file name. */
+  async listImages(params: { search?: string; page?: number; limit?: number } = {}): Promise<ImagePage> {
+    const res = await client.get("/images", {
+      params: { search: params.search?.trim() || undefined, page: params.page ?? 1, limit: params.limit ?? 24 },
+    });
+    return res.data.data;
+  },
+  /** Takes it off the library list only: the file stays, as sent emails use it. */
+  async hideImage(id: string): Promise<void> {
+    await client.post(`/images/${enc(id)}/hide`);
+  },
+  /** Live jobs only (active, not removed, not expired), newest first. `limit` ≤ 20. */
+  async searchJobs(search: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<JobCardItem[]> {
+    const res = await client.get("/jobs/search", {
+      params: { search: search.trim() || undefined, limit: opts.limit ?? 20 },
+      signal: opts.signal,
+    });
+    return res.data.data.items;
+  },
+  /**
+   * The given job links (1–50, each ≤ 500 characters) whose job closed or isn't public any
+   * more (2.10's Email check). Links to other hosts or paths are ignored.
+   */
+  async jobStatus(urls: string[], signal?: AbortSignal): Promise<string[]> {
+    const res = await client.post("/jobs/status", { urls }, { signal });
+    return res.data.data.closed;
+  },
+  /** Every saved section, newest first (at most 200). */
+  async listSections(): Promise<SavedSection[]> {
+    const res = await client.get("/sections");
+    return res.data.data.items;
+  },
+  /**
+   * 400 VALIDATION_ERROR (the fragment's shape, details), INVALID_DOCUMENT (details.issues),
+   * UNKNOWN_MERGE_TAG or TOO_MANY_VARIABLES; 409 TOO_MANY_SECTIONS at 200.
+   */
+  async createSection(input: SectionInput): Promise<SavedSection> {
+    const res = await client.post("/sections", input);
+    return res.data.data;
+  },
+  /** The name or category only: the blocks never change. */
+  async updateSection(id: string, patch: { name?: string; category?: SectionCategory }): Promise<SavedSection> {
+    const res = await client.patch(`/sections/${enc(id)}`, patch);
+    return res.data.data;
+  },
+  async deleteSection(id: string): Promise<void> {
+    await client.delete(`/sections/${enc(id)}`);
   },
 
   // ---------- audiences ----------

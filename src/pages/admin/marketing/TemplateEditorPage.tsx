@@ -1,56 +1,203 @@
-// Email marketing (docs/email-marketing-ses 2.1, 2.6): create or edit one template in the
-// EmailBuilder.js editor. /admin/marketing/templates/new?starter=job_alert&name=…
-// and /admin/marketing/templates/:id/edit. The merge-tag menus list the custom variables
-// used so far and make new ones; the Variables card shows the saved template's upload
-// columns and its sample file (locked 47).
+// Email marketing (docs/email-marketing-ses 2.1, 2.6, 2.7): create or edit one template in
+// the EmailBuilder.js editor. /admin/marketing/templates/new?starter=job_alert&theme=…&name=…,
+// /admin/marketing/templates/new?from=<id>&name=… (a copy of a template's subject, preheader
+// and design; nothing is saved until Create template) and /admin/marketing/templates/:id/edit.
+// A new template waits for the brand kit, so its first draft already carries the brand
+// (locked 48). The merge-tag menus list the custom variables used so far and make new ones;
+// the Variables card shows the saved template's upload columns and its sample file (locked 47).
+// Details holds the category and description, which only admins see.
+// 2.9: unsaved work is kept in localStorage (useLocalDraft) and offered back on opening;
+// an inbox line under Subject and Preheader; Preview as; and History (earlier saves).
+// 2.10: Check runs the Email check (useEmailCheck); Show selects the block or the field.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Loader2, Save, Send } from "lucide-react";
+import { ArrowLeft, Eye, History, Loader2, Save, Send, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { marketingAdminApi, marketingErrorOf } from "@/api/marketingAdmin";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-import EmailBuilderEditor from "@/features/email-builder/EmailBuilderEditor";
-import { starterFor } from "@/features/email-builder/starters";
+import EmailBuilderEditor, { type EmailBuilderEditorHandle } from "@/features/email-builder/EmailBuilderEditor";
+import type { Issue } from "@/features/email-builder/emailCheck";
+import type { DesignServices, SectionInput } from "@/features/email-builder/EditorServices";
+import { starterContent, starterFor } from "@/features/email-builder/starters";
+import { EmailCheckPanel } from "@/components/admin/marketing/EmailCheckPanel";
 import { EmailPreviewDialog } from "@/components/admin/marketing/EmailPreviewDialog";
+import { InboxPreview } from "@/components/admin/marketing/InboxPreview";
 import { LeaveGuardDialog } from "@/components/admin/marketing/LeaveGuardDialog";
 import { MergeTagField } from "@/components/admin/marketing/MergeTagField";
 import { MarketingErrorNotice } from "@/components/admin/marketing/MarketingErrorNotice";
 import { SampleDownloadButtons, TemplateColumnChips } from "@/components/admin/marketing/TemplateColumnChips";
 import { customVariablesIn, documentStrings } from "@/components/admin/marketing/mergeTags";
-import { describeMarketingError, fieldErrorsOf, stableStringify } from "@/components/admin/marketing/marketingText";
+import {
+  describeMarketingError,
+  describeMarketingErrorWithDetails,
+  fieldErrorsOf,
+  stableStringify,
+} from "@/components/admin/marketing/marketingText";
 import { TestSendDialog } from "@/components/admin/marketing/TestSendDialog";
 import { MARKETING_PATHS, templateEditPath } from "@/components/admin/marketing/paths";
-import type {
-  EmailDocument,
-  MarketingApiError,
-  MarketingTemplate,
-  MarketingTemplateInput,
-  RenderRequest,
-  TestSendRequest,
+import { useBrandKit } from "@/components/admin/marketing/useBrandKit";
+import { useEmailCheck } from "@/components/admin/marketing/useEmailCheck";
+import {
+  localDraftKey,
+  readLocalDraft,
+  removeLocalDraft,
+  useLocalDraft,
+  type LocalDraft,
+} from "@/components/admin/marketing/useLocalDraft";
+import { VersionHistoryDrawer } from "@/components/admin/marketing/VersionHistoryDrawer";
+import {
+  MARKETING_TEMPLATE_CATEGORIES,
+  TEMPLATE_CATEGORY_LABELS,
+  type EmailDocument,
+  type MarketingApiError,
+  type MarketingTemplate,
+  type MarketingTemplateCategory,
+  type MarketingTemplateInput,
+  type RenderRequest,
+  type TemplateVersion,
+  type TestSendRequest,
 } from "@/types/marketing";
 
 const NAME_MAX = 120;
 const SUBJECT_MAX = 200;
 const PREHEADER_MAX = 200;
+const DESCRIPTION_MAX = 500;
+const NO_CATEGORY = "none";
+/** Past this the subject's counter turns amber (2.9). */
+const SUBJECT_PHONE = 60;
 
 interface Draft {
   name: string;
   subject: string;
   preheader: string;
   document: EmailDocument;
+  category: MarketingTemplateCategory | null;
+  description: string;
 }
 
+const EMPTY_DRAFT: Draft = {
+  name: "",
+  subject: "",
+  preheader: "",
+  document: { root: { type: "EmailLayout", data: { childrenIds: [] } } },
+  category: null,
+  description: "",
+};
+
 const snapshotOf = (d: Draft) =>
-  stableStringify({ name: d.name.trim(), subject: d.subject.trim(), preheader: d.preheader.trim(), document: d.document });
+  stableStringify({
+    name: d.name.trim(),
+    subject: d.subject.trim(),
+    preheader: d.preheader.trim(),
+    document: d.document,
+    category: d.category,
+    description: d.description.trim(),
+  });
 
 function draftOf(t: MarketingTemplate): Draft {
-  return { name: t.name, subject: t.subject, preheader: t.preheader ?? "", document: t.document };
+  return {
+    name: t.name,
+    subject: t.subject,
+    preheader: t.preheader ?? "",
+    document: t.document,
+    category: t.category ?? null,
+    description: t.description ?? "",
+  };
+}
+
+/** A draft read back from localStorage, if it has the shape the editor needs. */
+function storedDraftOf(value: unknown): Draft | null {
+  const d = value as Partial<Draft> | null;
+  const root = (d?.document as { root?: { type?: string } } | undefined)?.root;
+  if (!d || typeof d.name !== "string" || typeof d.subject !== "string" || root?.type !== "EmailLayout") return null;
+  return {
+    name: d.name,
+    subject: d.subject,
+    preheader: typeof d.preheader === "string" ? d.preheader : "",
+    document: d.document as EmailDocument,
+    category: (d.category ?? null) as MarketingTemplateCategory | null,
+    description: typeof d.description === "string" ? d.description : "",
+  };
+}
+
+/** "14:32" today, else "25 Dec, 14:32". */
+function draftTime(ms: number): string {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === new Date().toDateString()) return time;
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+}
+
+/** Category and description: only admins see them (the list filter and the grid's line). */
+function DetailsPopover({
+  category,
+  description,
+  onCategory,
+  onDescription,
+  disabled,
+}: {
+  category: MarketingTemplateCategory | null;
+  description: string;
+  onCategory: (c: MarketingTemplateCategory | null) => void;
+  onDescription: (d: string) => void;
+  disabled?: boolean;
+}) {
+  const length = description.trim().length;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" disabled={disabled} aria-label="Details" data-testid="details-button">
+          <SlidersHorizontal className="h-4 w-4 sm:mr-1" />
+          <span className="hidden sm:inline">{category ? TEMPLATE_CATEGORY_LABELS[category] : "Details"}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-3" data-testid="details-popover">
+        <div className="space-y-1.5">
+          <Label htmlFor="template-category">Category</Label>
+          <Select
+            value={category ?? NO_CATEGORY}
+            onValueChange={(v) => onCategory(v === NO_CATEGORY ? null : (v as MarketingTemplateCategory))}
+          >
+            <SelectTrigger id="template-category" data-testid="category-select">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_CATEGORY}>No category</SelectItem>
+              {MARKETING_TEMPLATE_CATEGORIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {TEMPLATE_CATEGORY_LABELS[c]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="template-description">Description</Label>
+          <Textarea
+            id="template-description"
+            value={description}
+            onChange={(e) => onDescription(e.target.value)}
+            rows={3}
+            maxLength={DESCRIPTION_MAX + 50}
+            placeholder="What this template is for"
+          />
+          <p className={length > DESCRIPTION_MAX ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+            Only admins see this. {length}/{DESCRIPTION_MAX}
+          </p>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 export default function TemplateEditorPage() {
@@ -60,21 +207,59 @@ export default function TemplateEditorPage() {
   const queryClient = useQueryClient();
   const { user } = useAdminAuth();
 
-  // A new template starts from the starter in ?starter= (Blank when missing).
-  const [initial] = useState<Draft>(() => {
-    const starter = starterFor(params.get("starter"));
-    return {
-      name: (params.get("name") ?? "").slice(0, NAME_MAX),
-      subject: starter.subject,
-      preheader: starter.preheader,
-      document: starter.document() as EmailDocument,
-    };
-  });
-  const [draft, setDraft] = useState<Draft>(initial);
-  const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf(initial));
+  // A new template starts from ?from= (a copy of a template) or ?starter= (Blank when
+  // missing), built once: the starter waits for the brand kit (the defaults if it fails).
+  // The design tools (2.8) use the kit too, so it always loads; an edit doesn't wait for it.
+  const fromId = id ? null : params.get("from");
+  const { brand, isLoading: brandLoading } = useBrandKit();
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf(EMPTY_DRAFT));
+  const [newReady, setNewReady] = useState(false);
   // The id whose saved copy is in `draft` (null: a new template).
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<Record<string, string>>({});
+
+  const sourceQuery = useQuery({
+    queryKey: ["marketing-template", fromId],
+    queryFn: () => marketingAdminApi.getTemplate(fromId as string),
+    enabled: !!fromId,
+    refetchOnWindowFocus: false,
+  });
+
+  const startNew = useCallback((start: Draft) => {
+    setDraft(start);
+    setSavedSnapshot(snapshotOf(start));
+    setNewReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (id || newReady) return;
+    const name = (params.get("name") ?? "").slice(0, NAME_MAX);
+    if (fromId) {
+      const source = sourceQuery.data;
+      if (!source || source._id !== fromId) return;
+      startNew({
+        name,
+        subject: source.subject,
+        preheader: source.preheader ?? "",
+        document: source.document,
+        category: source.category ?? null,
+        description: "",
+      });
+      return;
+    }
+    if (brandLoading) return;
+    const starter = starterFor(params.get("starter"));
+    const content = starterContent(starter, brand, { theme: params.get("theme") });
+    startNew({
+      name,
+      subject: content.subject,
+      preheader: content.preheader,
+      document: content.document as EmailDocument,
+      category: starter.category,
+      description: "",
+    });
+  }, [id, newReady, fromId, sourceQuery.data, brandLoading, brand, params, startNew]);
 
   const templateQuery = useQuery({
     queryKey: ["marketing-template", id],
@@ -97,8 +282,45 @@ export default function TemplateEditorPage() {
     setLoadedId(template._id);
   }, [template, fresh, id, loadedId]);
 
-  const loading = !!id && loadedId !== id;
+  const loading = id ? loadedId !== id : !newReady;
   const dirty = !loading && snapshotOf(draft) !== savedSnapshot;
+
+  // Unsaved work kept in this browser (2.9). On opening, a kept draft that differs from the
+  // saved copy is offered back; while the offer shows, nothing new is written over it.
+  const draftKey = loading ? null : localDraftKey(id, params.get("starter"), fromId);
+  const [offer, setOffer] = useState<(LocalDraft<Draft> & { key: string }) | null>(null);
+  const checkedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draftKey || checkedKey.current === draftKey) return;
+    checkedKey.current = draftKey;
+    const stored = readLocalDraft<unknown>(draftKey);
+    const storedDraft = stored ? storedDraftOf(stored.draft) : null;
+    if (stored && storedDraft && snapshotOf(storedDraft) !== savedSnapshot) {
+      setOffer({ ...stored, draft: storedDraft, key: draftKey });
+    } else {
+      if (stored) removeLocalDraft(draftKey);
+      setOffer(null);
+    }
+  }, [draftKey, savedSnapshot]);
+  const baseVersion = id && template?._id === id ? template.version : null;
+  const { clear: clearLocalDraft } = useLocalDraft({ key: draftKey, draft, baseVersion, active: dirty && !offer });
+  // Back to the saved copy by hand: the kept draft is no longer news.
+  const wasDirty = useRef(false);
+  useEffect(() => {
+    if (wasDirty.current && !dirty && !loading && !offer) clearLocalDraft();
+    wasDirty.current = dirty;
+  }, [dirty, loading, offer, clearLocalDraft]);
+
+  const restoreOffer = () => {
+    if (!offer) return;
+    setDraft(offer.draft);
+    setOffer(null);
+  };
+  const discardOffer = () => {
+    if (!offer) return;
+    removeLocalDraft(offer.key);
+    setOffer(null);
+  };
 
   const save = useMutation({
     mutationFn: (input: MarketingTemplateInput) =>
@@ -117,6 +339,10 @@ export default function TemplateEditorPage() {
         return stableStringify(server.document) === sentDoc ? { ...server, document: current.document } : server;
       });
       setSavedSnapshot(snapshotOf(server));
+      // Saved: the kept draft (under the key this page had) is done with.
+      clearLocalDraft();
+      setOffer(null);
+      queryClient.invalidateQueries({ queryKey: ["marketing-template-versions", saved._id] });
       toast.success(created ? "Template created" : `Template saved (version ${saved.version})`);
       if (created) {
         guard.bypass(() => navigate(templateEditPath(saved._id), { replace: true }));
@@ -144,6 +370,7 @@ export default function TemplateEditorPage() {
     if (!draft.subject.trim()) errors.subject = "Add a subject";
     if (draft.subject.trim().length > SUBJECT_MAX) errors.subject = `At most ${SUBJECT_MAX} characters`;
     if (draft.preheader.trim().length > PREHEADER_MAX) errors.preheader = `At most ${PREHEADER_MAX} characters`;
+    if (draft.description.trim().length > DESCRIPTION_MAX) errors.description = `Description: at most ${DESCRIPTION_MAX} characters`;
     setLocalError(errors);
     if (Object.keys(errors).length) {
       toast.error(Object.values(errors)[0]);
@@ -153,6 +380,9 @@ export default function TemplateEditorPage() {
       name: draft.name.trim(),
       subject: draft.subject.trim(),
       preheader: draft.preheader.trim(),
+      description: draft.description.trim(),
+      // An update sends null to clear the category; a create leaves it out (1.7).
+      ...(id ? { category: draft.category } : draft.category ? { category: draft.category } : {}),
       document: draft.document,
     });
   };
@@ -171,9 +401,9 @@ export default function TemplateEditorPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const uploadImage = useCallback(async (file: File) => {
+  const uploadImage = useCallback(async (file: File, size?: { width?: number; height?: number }) => {
     try {
-      return (await marketingAdminApi.uploadImage(file)).url;
+      return (await marketingAdminApi.uploadImage(file, size)).url;
     } catch (err) {
       const e = marketingErrorOf(err);
       throw new Error(
@@ -184,6 +414,29 @@ export default function TemplateEditorPage() {
     }
   }, []);
 
+  // The design tools' services (2.8): each failure becomes an Error with words to show.
+  const designServices = useMemo<DesignServices>(() => {
+    const worded =
+      <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R> => {
+        try {
+          return await call(...args);
+        } catch (err) {
+          throw new Error(describeMarketingErrorWithDetails(marketingErrorOf(err)));
+        }
+      };
+    return {
+      brand,
+      listSections: worded(() => marketingAdminApi.listSections()),
+      saveSection: worded((input: SectionInput) => marketingAdminApi.createSection(input)),
+      renameSection: worded((sectionId: string, name: string) => marketingAdminApi.updateSection(sectionId, { name })),
+      deleteSection: worded((sectionId: string) => marketingAdminApi.deleteSection(sectionId)),
+      searchJobs: worded((search: string, signal?: AbortSignal) => marketingAdminApi.searchJobs(search, { signal })),
+      listImages: worded((p: { search?: string; page?: number }) => marketingAdminApi.listImages(p)),
+      hideImage: worded((imageId: string) => marketingAdminApi.hideImage(imageId)),
+    };
+  }, [brand]);
+
   // Preview and test use what is on screen, saved or not.
   // The custom variables in what is on screen, for the merge-tag menus (2.6).
   const customVariables = useMemo(
@@ -193,6 +446,16 @@ export default function TemplateEditorPage() {
   // The sample comes from the saved template: the server derives its columns on save.
   const savedColumns = id && template?._id === id ? template.columns ?? [] : [];
 
+  const adminEmail = user?.email ?? "";
+  const previewAs = useMemo(() => ({ customVariables, adminEmail }), [customVariables, adminEmail]);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const restoreVersion = (v: TemplateVersion) => {
+    setDraft((d) => ({ ...d, name: v.name, subject: v.subject, preheader: v.preheader ?? "", document: v.document }));
+    setHistoryOpen(false);
+    toast.success(`Version ${v.version} loaded. Save to keep it.`);
+  };
+
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<RenderRequest | null>(null);
   const openPreview = () => {
@@ -200,11 +463,43 @@ export default function TemplateEditorPage() {
     setPreviewOpen(true);
   };
 
+  // The Email check (2.10): local rules as the draft changes, the server's part when opened.
+  const editorRef = useRef<EmailBuilderEditorHandle>(null);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const check = useEmailCheck({
+    document: draft.document as any,
+    subject: draft.subject,
+    preheader: draft.preheader,
+    open: checkOpen,
+    disabled: loading,
+  });
+  const showIssue = (issue: Issue) => {
+    if (issue.field) {
+      document.getElementById(issue.field === "subject" ? "template-subject" : "template-preheader")?.focus();
+    } else if (issue.blockId) {
+      editorRef.current?.selectBlock(issue.blockId);
+    }
+  };
+
   const [testOpen, setTestOpen] = useState(false);
   const buildTestRequest = (to: string[]): TestSendRequest =>
     id && !dirty
       ? { templateId: id, to }
       : { document: draft.document, subject: draft.subject.trim(), preheader: draft.preheader.trim(), to };
+
+  if (fromId && !newReady && sourceQuery.isError) {
+    const e = marketingErrorOf(sourceQuery.error);
+    return (
+      <div className="space-y-4">
+        <Button variant="ghost" size="sm" onClick={() => navigate(MARKETING_PATHS.templates)}>
+          <ArrowLeft className="mr-1 h-4 w-4" /> Templates
+        </Button>
+        <MarketingErrorNotice
+          error={e.status === 404 ? { ...e, message: "The template to start from doesn't exist." } : e}
+        />
+      </div>
+    );
+  }
 
   if (id && loading && templateQuery.isError) {
     const e = marketingErrorOf(templateQuery.error);
@@ -248,6 +543,13 @@ export default function TemplateEditorPage() {
           {fieldErrors.name && <p className="px-2 text-xs text-destructive">{fieldErrors.name}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DetailsPopover
+            category={draft.category}
+            description={draft.description}
+            onCategory={(c) => set("category", c)}
+            onDescription={(d) => set("description", d)}
+            disabled={loading}
+          />
           {template?.status === "archived" && <Badge variant="secondary">Archived</Badge>}
           {template && <Badge variant="outline">v{template.version}</Badge>}
           {!id && <Badge variant="outline">New</Badge>}
@@ -256,6 +558,29 @@ export default function TemplateEditorPage() {
               Unsaved changes
             </span>
           )}
+          {id && template && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setHistoryOpen(true)}
+              disabled={loading}
+              aria-label="History"
+              data-testid="history-button"
+            >
+              <History className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">History</span>
+            </Button>
+          )}
+          <EmailCheckPanel
+            issues={check.issues}
+            counts={check.counts}
+            open={checkOpen}
+            onOpenChange={setCheckOpen}
+            checking={check.checking}
+            serverError={check.serverError}
+            onShow={showIssue}
+            disabled={loading}
+          />
           <Button variant="outline" size="sm" onClick={openPreview} disabled={loading} aria-label="Preview">
             <Eye className="h-4 w-4 sm:mr-1" />
             <span className="hidden sm:inline">Preview</span>
@@ -270,6 +595,32 @@ export default function TemplateEditorPage() {
           </Button>
         </div>
       </div>
+
+      {offer && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:flex-row sm:items-center"
+          data-testid="draft-banner"
+        >
+          <div className="min-w-0 flex-1">
+            <p>Unsaved changes from {draftTime(offer.savedAt)}.</p>
+            {offer.baseVersion !== null && template && template.version > offer.baseVersion && (
+              <p className="text-xs" data-testid="draft-banner-newer">
+                The template was saved after this (v{template.version}). Restoring puts these changes in the editor; nothing
+                is saved until you press Save.
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" onClick={restoreOffer} data-testid="draft-restore">
+              Restore
+            </Button>
+            <Button size="sm" variant="outline" onClick={discardOffer} data-testid="draft-discard">
+              Discard
+            </Button>
+          </div>
+        </div>
+      )}
 
       {template?.status === "archived" && (
         <p className="text-sm text-muted-foreground">
@@ -286,6 +637,7 @@ export default function TemplateEditorPage() {
             value={draft.subject}
             onChange={(v) => set("subject", v)}
             maxLength={SUBJECT_MAX}
+            softLimit={{ at: SUBJECT_PHONE, message: "Phones show about the first 40–60 characters" }}
             placeholder="New jobs for you, {{firstName|there}}"
             disabled={loading}
             customVariables={customVariables}
@@ -309,6 +661,15 @@ export default function TemplateEditorPage() {
           {fieldErrors.preheader && <p className="text-xs text-destructive">{fieldErrors.preheader}</p>}
         </div>
       </div>
+
+      {!loading && (
+        <InboxPreview
+          subject={draft.subject}
+          preheader={draft.preheader}
+          adminEmail={adminEmail}
+          customVariables={customVariables}
+        />
+      )}
 
       {saveError && saveError.code !== "VALIDATION_ERROR" && (
         <MarketingErrorNotice error={saveError} />
@@ -346,16 +707,28 @@ export default function TemplateEditorPage() {
         <Skeleton className="h-[calc(100vh-16rem)] min-h-[520px] w-full" />
       ) : (
         <EmailBuilderEditor
+          ref={editorRef}
           value={draft.document as any}
           onChange={onDocumentChange as any}
           onUploadImage={uploadImage}
           customVariables={customVariables}
           allowCustomVariables
+          designServices={designServices}
           className="h-[calc(100vh-16rem)] min-h-[560px] rounded-md border"
         />
       )}
 
-      <EmailPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} request={previewRequest} />
+      <EmailPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} request={previewRequest} previewAs={previewAs} />
+      {id && template && (
+        <VersionHistoryDrawer
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          templateId={id}
+          currentVersion={template.version}
+          dirty={dirty}
+          onRestore={restoreVersion}
+        />
+      )}
       <TestSendDialog
         open={testOpen}
         onOpenChange={setTestOpen}
@@ -363,7 +736,16 @@ export default function TemplateEditorPage() {
         buildRequest={buildTestRequest}
         blockedReason={draft.subject.trim() ? null : "Add a subject first."}
       />
-      <LeaveGuardDialog open={guard.blocked} onStay={guard.cancel} onLeave={guard.proceed} what="the changes to this template" />
+      <LeaveGuardDialog
+        open={guard.blocked}
+        onStay={guard.cancel}
+        onLeave={() => {
+          // Leaving on purpose drops the changes, so the kept copy goes too.
+          clearLocalDraft();
+          guard.proceed();
+        }}
+        what="the changes to this template"
+      />
     </div>
   );
 }

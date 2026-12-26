@@ -153,3 +153,16 @@ export function insertAtCursor(
   const end = el?.selectionEnd ?? value.length;
   return { next: value.slice(0, start) + text + value.slice(end), caret: start + text.length };
 }
+
+/**
+ * `text` with its tags filled as the server fills them for one recipient (2.9, inbox line):
+ * the value, else the tag's fallback, else nothing. `fullName` is first and last name.
+ */
+export function fillMergeTags(text: string, vars: Record<string, string>): string {
+  const value = (name: string) => (Object.prototype.hasOwnProperty.call(vars, name) ? (vars[name] ?? "").trim() : "");
+  return text.replace(TAG_RE, (_m, name: string, fallback?: string) => {
+    let v = value(name);
+    if (name === "fullName" && !v) v = [value("firstName"), value("lastName")].filter(Boolean).join(" ");
+    return v || (fallback ?? "").trim();
+  });
+}

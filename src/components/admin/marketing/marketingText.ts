@@ -21,9 +21,27 @@ export function describeMarketingError(error: MarketingApiError): string {
       return "The email uses a merge tag that isn't allowed.";
     case "TOO_MANY_VARIABLES":
       return `A template can have at most ${typeof error.details?.max === "number" ? error.details.max : 20} custom variables.`;
+    case "TOO_MANY_SECTIONS":
+      return "There are 200 saved sections, the most allowed. Delete one to save another.";
     default:
       return error.message;
   }
+}
+
+/**
+ * The line plus what the server listed: INVALID_DOCUMENT's `details.issues`,
+ * VALIDATION_ERROR's `details` and UNKNOWN_MERGE_TAG's `details.tags` (at most three).
+ */
+export function describeMarketingErrorWithDetails(error: MarketingApiError): string {
+  const line = describeMarketingError(error);
+  const d = error.details;
+  const items: string[] = [];
+  const issues = Array.isArray(d?.issues) ? d.issues : Array.isArray(d) ? d : [];
+  for (const i of issues) if (typeof i?.message === "string") items.push(i.message);
+  if (Array.isArray(d?.tags)) items.push(`Not allowed: ${d.tags.map((t: unknown) => `{{${String(t)}}}`).join(", ")}`);
+  if (!items.length) return line;
+  const shown = items.slice(0, 3).join(" ");
+  return `${line} ${shown}${items.length > 3 ? ` (and ${items.length - 3} more)` : ""}`;
 }
 
 export type PreviewDevice = "desktop" | "phone";

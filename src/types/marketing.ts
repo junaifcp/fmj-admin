@@ -17,6 +17,17 @@ export interface Paged<T> {
 
 export type MarketingTemplateStatus = "active" | "archived";
 
+/** An optional label for the list filter (1.7). */
+export const MARKETING_TEMPLATE_CATEGORIES = ["candidates", "employers", "events", "occasions", "general"] as const;
+export type MarketingTemplateCategory = (typeof MARKETING_TEMPLATE_CATEGORIES)[number];
+export const TEMPLATE_CATEGORY_LABELS: Record<MarketingTemplateCategory, string> = {
+  candidates: "Candidates",
+  employers: "Employers",
+  events: "Events",
+  occasions: "Occasions",
+  general: "General",
+};
+
 /**
  * One column of a template's upload file (1.6, locked 47): `email`, then `firstName` /
  * `lastName` when used (or `fullName`), then the custom variables in first-use order.
@@ -34,6 +45,7 @@ export interface MarketingTemplateSummary {
   _id: string;
   name: string;
   description?: string;
+  category?: MarketingTemplateCategory;
   subject: string;
   status: MarketingTemplateStatus;
   version: number;
@@ -56,6 +68,8 @@ export interface MarketingTemplate extends MarketingTemplateSummary {
 export interface MarketingTemplateInput {
   name: string;
   description?: string;
+  /** `null` clears it on an update; a create leaves it out instead (1.7). */
+  category?: MarketingTemplateCategory | null;
   subject: string;
   preheader?: string;
   document: EmailDocument;
@@ -107,8 +121,9 @@ export interface TestSendResult {
   error?: string;
 }
 
-/** POST /images (201). */
+/** POST /images (201). `_id` is the image library row (1.7). */
 export interface UploadedImage {
+  _id?: string;
   url: string;
   key: string;
   contentType: string;
@@ -450,7 +465,8 @@ export type MarketingErrorCode =
   | "FILE_TOO_LARGE"
   | "DAILY_CAP_REACHED"
   | "MARKETING_NOT_CONFIGURED"
-  | "SERVICE_UNAVAILABLE";
+  | "SERVICE_UNAVAILABLE"
+  | "TOO_MANY_SECTIONS";
 
 /** A refused request, read from the `{ success: false, message, error: { code, details } }` body. */
 export interface MarketingApiError {
@@ -458,4 +474,45 @@ export interface MarketingApiError {
   code?: MarketingErrorCode | string;
   message: string;
   details?: any;
+}
+
+// ---------- brand kit (1.7, locked 48) ----------
+
+export type {
+  BrandButtonStyle,
+  BrandColorKey,
+  BrandFontFamily,
+  BrandKit,
+  BrandKitFields,
+  BrandSocial,
+  BrandSocialNetwork,
+} from "@/features/email-builder/starters/brand";
+
+// ---------- design tools (1.7, 1.8, 2.8) ----------
+
+export type {
+  ImagePage,
+  JobCardItem,
+  LibraryImage,
+  SavedSection,
+  SectionCategory,
+  SectionInput,
+} from "@/features/email-builder/EditorServices";
+
+// ---------- template versions (1.8, 2.9) ----------
+
+/** A row of GET /templates/:id/versions: one save (only saves from 1.8 on are kept). */
+export interface TemplateVersionSummary {
+  version: number;
+  name: string;
+  subject: string;
+  savedAt: string;
+  savedByName?: string | null;
+}
+
+/** GET /templates/:id/versions/:version. There is no restore call: the editor loads it and saves it as new. */
+export interface TemplateVersion extends TemplateVersionSummary {
+  templateId: string;
+  preheader?: string;
+  document: EmailDocument;
 }
