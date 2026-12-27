@@ -70,6 +70,10 @@ export function getDateRangeFromPreset(preset: DateFilterPreset): DateRange {
   };
 }
 
+/** The Indian calendar day (YYYY-MM-DD) of a moment. */
+export const istDay = (at: string | Date): string =>
+  new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 /**
  * Format date range for display
  */

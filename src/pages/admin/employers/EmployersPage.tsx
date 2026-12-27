@@ -25,6 +25,7 @@ import {
   DRAFT_STEP_LABELS,
 } from "@/components/admin/employers/employerLabels";
 import SourceBadge from "@/components/admin/employers/SourceBadge";
+import { TEAM_BADGE, teamRowLine } from "@/components/admin/employers/teamLabels";
 import { PATHS } from "@/routes/paths";
 import { HiringAccountActions } from "@/components/admin/hiring/HiringAccountActions";
 
@@ -380,10 +381,21 @@ const EmployersPage: React.FC = () => {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="text-sm max-w-[220px] truncate" title={r.company?.name}>
-                            {r.company?.name || "—"}
-                          </div>
-                          {r.company && <CompanyVerificationBadge value={r.company.verified} />}
+                          {r.team ? (
+                            <>
+                              <div className="text-sm max-w-[220px] truncate" title={teamRowLine(r.team)}>
+                                {teamRowLine(r.team)}
+                              </div>
+                              <Badge variant="secondary">{TEAM_BADGE}</Badge>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-sm max-w-[220px] truncate" title={r.company?.name}>
+                                {r.company?.name || "—"}
+                              </div>
+                              {r.company && <CompanyVerificationBadge value={r.company.verified} />}
+                            </>
+                          )}
                         </TableCell>
                         <TableCell className="text-right text-sm">
                           {r.stats.activeJobs}/{r.stats.jobs}

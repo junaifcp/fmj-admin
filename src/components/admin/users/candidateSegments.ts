@@ -1,6 +1,8 @@
 // Users page "Candidate status" filters: the Candidate Dashboard's groups.
 // Keys match the backend's SEGMENT_LABELS (services/admin/candidateSegments.service.ts).
 
+const ANY_HINT = "Choosing more than one shows people in any of them";
+
 export const SEGMENT_GROUPS = [
   {
     title: "Profile",
@@ -8,12 +10,11 @@ export const SEGMENT_GROUPS = [
       { key: "profile_completed", label: "Profile Completed (>90%)" },
       { key: "education_not_added", label: "Education Not Added" },
       { key: "dream_job_not_added", label: "Dream Job Not Added" },
-      { key: "not_verified", label: "Not Verified" },
     ],
   },
   {
     title: "Experience",
-    hint: "Choosing more than one shows people in any of them",
+    hint: ANY_HINT,
     options: [
       { key: "freshers", label: "Freshers" },
       { key: "experienced", label: "Experienced" },
@@ -30,6 +31,70 @@ export const SEGMENT_GROUPS = [
     ],
   },
   {
+    title: "Identity",
+    prefix: "Identity",
+    hint: ANY_HINT,
+    options: [
+      { key: "identity_approved", label: "Approved" },
+      { key: "identity_pending", label: "Pending" },
+      { key: "identity_rejected", label: "Rejected" },
+      { key: "identity_none", label: "Not Submitted" },
+    ],
+  },
+  {
+    title: "Education proof",
+    prefix: "Education proof",
+    hint: ANY_HINT,
+    options: [
+      { key: "education_approved", label: "Approved" },
+      { key: "education_pending", label: "Pending" },
+      { key: "education_rejected", label: "Rejected" },
+      { key: "education_none", label: "Not Submitted" },
+    ],
+  },
+  {
+    title: "Work experience proof",
+    prefix: "Work proof",
+    hint: ANY_HINT,
+    options: [
+      { key: "work_approved", label: "Approved" },
+      { key: "work_pending", label: "Pending" },
+      { key: "work_rejected", label: "Rejected" },
+      { key: "work_none", label: "Not Submitted" },
+    ],
+  },
+  {
+    title: "Dream job country",
+    prefix: "Dream job",
+    hint: ANY_HINT,
+    options: [
+      { key: "dream_india", label: "India" },
+      { key: "dream_uae", label: "UAE" },
+      { key: "dream_other", label: "Other Countries" },
+      { key: "dream_none", label: "Country Not Added" },
+    ],
+  },
+  {
+    title: "Skills",
+    prefix: "Skills",
+    options: [
+      { key: "skills_added", label: "Added" },
+      { key: "skills_not_added", label: "Not Added" },
+    ],
+  },
+  {
+    title: "Social media",
+    prefix: "Social media",
+    hint: ANY_HINT,
+    options: [
+      { key: "social_connected", label: "Connected" },
+      { key: "social_none", label: "Not Connected" },
+      { key: "social_linkedin", label: "LinkedIn" },
+      { key: "social_instagram", label: "Instagram" },
+      { key: "social_facebook", label: "Facebook" },
+    ],
+  },
+  {
     title: "Activity",
     hint: "Choose one",
     options: [
@@ -40,6 +105,11 @@ export const SEGMENT_GROUPS = [
       { key: "inactive_90d", label: "Not Active for 90 Days" },
     ],
   },
+  {
+    title: "Internal",
+    hint: "Test and staff accounts are left out of every other status",
+    options: [{ key: "test_accounts", label: "Test Accounts" }],
+  },
 ] as const;
 
 export type CandidateSegment =
@@ -48,13 +118,19 @@ export type CandidateSegment =
 /** Only one of each set can be on: choosing another replaces it. */
 const ONE_OF: CandidateSegment[][] = [
   ["applied", "not_applied"],
+  ["skills_added", "skills_not_added"],
   ["active_1d", "active_7d", "active_30d", "inactive_30d", "inactive_90d"],
 ];
 
+/** Name on its own (chips): "Identity: Pending". */
 export const segmentLabel = (key: CandidateSegment): string => {
   for (const group of SEGMENT_GROUPS) {
     for (const option of group.options) {
-      if (option.key === key) return option.label;
+      if (option.key === key) {
+        return "prefix" in group
+          ? `${group.prefix}: ${option.label}`
+          : option.label;
+      }
     }
   }
   return key;

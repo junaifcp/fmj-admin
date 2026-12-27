@@ -84,6 +84,32 @@ export interface EmployerListFilters {
   sortOrder?: "asc" | "desc";
 }
 
+/**
+ * Employer user management 7.1: the team a member belongs to. A member is an employer
+ * account with no company of its own; `team` is null (or missing on an older API) for
+ * an Owner and for an account with no team.
+ */
+export interface EmployerTeam {
+  role: "admin" | "agent";
+  companyId: string;
+  companyName: string;
+  /** The Owner's user id: their Employer detail. */
+  ownerUserId: string;
+  ownerName: string;
+}
+
+/** One person on an Owner's team (Employer detail → Team). */
+export interface EmployerTeamMember {
+  name: string;
+  email: string;
+  role: "admin" | "agent";
+  /** "invited" until the person first signs in with that email. */
+  status: "invited" | "active";
+  /** The member's own account once linked, else null. */
+  userId: string | null;
+  invitedAt: string | null;
+}
+
 export interface EmployerListRow {
   _id: string;
   email: string;
@@ -91,6 +117,8 @@ export interface EmployerListRow {
   phone: string | null;
   whatsapp: string | null;
   company: { _id: string; name: string; verified: CompanyVerification } | null;
+  /** Set when this account is a team member of another employer's company (7.1). */
+  team?: EmployerTeam | null;
   stats: { jobs: number; activeJobs: number; applications: number; hires: number };
   openDraftStep: DraftStep | null;
   cvDrops: { total: number; new: number };
@@ -153,6 +181,10 @@ export interface EmployerDetail {
     verified: CompanyVerification;
     verifiedAt: string | null;
   } | null;
+  /** Set when this account is a team member of another employer's company (7.1). */
+  team?: EmployerTeam | null;
+  /** The Owner's team, invited and active (7.1). Empty for a member. */
+  teamMembers?: EmployerTeamMember[];
   careerPage: { slug: string | null; enabled: boolean; verified: boolean; publicUrl: string | null };
   cvDrop: { code: string | null; enabled: boolean; publicUrl: string | null; total: number; new: number };
   stats: {

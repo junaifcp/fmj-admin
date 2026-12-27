@@ -1,5 +1,6 @@
 // src/components/admin/MetricCard.tsx
 import React from "react";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatNumber, formatRevenue } from "@/utils/dateFilters";
@@ -14,6 +15,11 @@ interface MetricCardProps {
   isRevenue?: boolean;
   iconColor?: string;
   filterLabel?: string;
+  /** The period of the left number. */
+  totalLabel?: string;
+  /** The list behind each number. */
+  totalHref?: string;
+  newHref?: string;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
@@ -26,6 +32,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   isRevenue = false,
   iconColor = "text-navy-icon",
   filterLabel = "Yesterday",
+  totalLabel = "All time",
+  totalHref,
+  newHref,
 }) => {
   const formatValue = (value: number) => {
     if (isRevenue) {
@@ -33,6 +42,19 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     }
     return formatNumber(value);
   };
+
+  const linked = (value: number, period: string, href?: string) =>
+    href ? (
+      <Link
+        to={href}
+        aria-label={`${title}, ${period}: ${formatValue(value)}. Open list`}
+        className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {formatValue(value)}
+      </Link>
+    ) : (
+      formatValue(value)
+    );
 
   if (isLoading) {
     return (
@@ -70,16 +92,16 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           {/* Left Side: Total Count */}
           <div>
             <div className="text-2xl font-bold text-foreground">
-              {formatValue(total)}
+              {linked(total, totalLabel, totalHref)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">All time</p>
+            <p className="text-xs text-muted-foreground mt-1">{totalLabel}</p>
           </div>
 
           {/* Right Side: New Count (if filtering) */}
           {isFiltering ? (
             <div className="text-right">
               <div className="text-2xl font-bold text-primary">
-                {formatValue(newCount)}
+                {linked(newCount, filterLabel, newHref)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">{filterLabel}</p>
             </div>

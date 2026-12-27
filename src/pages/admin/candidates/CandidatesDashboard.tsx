@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricCard } from "@/components/admin/MetricCard";
+import { ProfileQualitySection } from "@/components/admin/candidates/ProfileQualitySection";
+import { segmentUsersHref } from "@/components/admin/users/userListUrl";
 import {
   Users,
   FileText,
@@ -35,11 +37,9 @@ import {
   XCircle,
   GraduationCap,
   Star,
-  ShieldAlert,
   Sprout,
   BriefcaseBusiness,
   CircleHelp,
-  FileX,
   Clock,
 } from "lucide-react";
 import {
@@ -70,6 +70,7 @@ import {
   getDateRangeFromPreset,
   formatDateRangeForDisplay,
   getFilterPresetOptions,
+  istDay,
 } from "@/utils/dateFilters";
 
 const COLORS = {
@@ -225,10 +226,11 @@ const CandidatesDashboard: React.FC = () => {
 
   // Handle custom date change
   const handleCustomDateChange = (field: "from" | "to", value: string) => {
-    const date = new Date(value);
-    if (field === "to") {
-      date.setHours(23, 59, 59, 999);
-    }
+    if (!value) return;
+    // Whole Indian days, as the Users list the cards open.
+    const date = new Date(
+      `${value}T${field === "to" ? "23:59:59.999" : "00:00:00.000"}+05:30`
+    );
     setDateRange((prev) => ({
       ...prev,
       [field]: date.toISOString(),
@@ -313,14 +315,14 @@ const CandidatesDashboard: React.FC = () => {
             <div className="flex items-center gap-2">
               <input
                 type="date"
-                value={new Date(dateRange.from).toISOString().split("T")[0]}
+                value={istDay(dateRange.from)}
                 onChange={(e) => handleCustomDateChange("from", e.target.value)}
                 className="px-3 py-2 border border-input rounded-md text-sm bg-background"
               />
               <span className="text-muted-foreground text-sm">to</span>
               <input
                 type="date"
-                value={new Date(dateRange.to).toISOString().split("T")[0]}
+                value={istDay(dateRange.to)}
                 onChange={(e) => handleCustomDateChange("to", e.target.value)}
                 className="px-3 py-2 border border-input rounded-md text-sm bg-background"
               />
@@ -352,7 +354,7 @@ const CandidatesDashboard: React.FC = () => {
       {/* User Engagement Metrics */}
       <div>
         <h2 className="text-lg font-semibold mb-4">User Engagement</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <MetricCard
             title="Total Candidates"
             icon={<Users className="h-5 w-5" />}
@@ -383,18 +385,15 @@ const CandidatesDashboard: React.FC = () => {
             iconColor="text-primary"
             filterLabel={currentFilterLabel}
           />
-          <MetricCard
-            title="Not Applied Any Jobs"
-            icon={<FileX className="h-5 w-5" />}
-            total={overview?.totalNotApplied || 0}
-            newCount={overview?.newNotApplied || 0}
-            isLoading={loadingOverview}
-            isFiltering={isFiltering}
-            iconColor="text-amber-600"
-            filterLabel={currentFilterLabel}
-          />
         </div>
       </div>
+
+      <ProfileQualitySection
+        overview={overview}
+        dateRange={dateRange}
+        rangeLabel={currentFilterLabel}
+        isLoading={loadingOverview}
+      />
 
       {/* Profile Details Metrics */}
       <div>
@@ -402,6 +401,8 @@ const CandidatesDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <MetricCard
             title="Education Not Added"
+            totalHref={segmentUsersHref("education_not_added")}
+            newHref={segmentUsersHref("education_not_added", dateRange)}
             icon={<GraduationCap className="h-5 w-5" />}
             total={overview?.totalEducationNotAdded || 0}
             newCount={overview?.newEducationNotAdded || 0}
@@ -412,6 +413,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Dream Job Not Added"
+            totalHref={segmentUsersHref("dream_job_not_added")}
+            newHref={segmentUsersHref("dream_job_not_added", dateRange)}
             icon={<Star className="h-5 w-5" />}
             total={overview?.totalDreamJobNotAdded || 0}
             newCount={overview?.newDreamJobNotAdded || 0}
@@ -421,17 +424,9 @@ const CandidatesDashboard: React.FC = () => {
             filterLabel={currentFilterLabel}
           />
           <MetricCard
-            title="Not Verified"
-            icon={<ShieldAlert className="h-5 w-5" />}
-            total={overview?.totalNotVerified || 0}
-            newCount={overview?.newNotVerified || 0}
-            isLoading={loadingOverview}
-            isFiltering={isFiltering}
-            iconColor="text-amber-600"
-            filterLabel={currentFilterLabel}
-          />
-          <MetricCard
             title="Freshers"
+            totalHref={segmentUsersHref("freshers")}
+            newHref={segmentUsersHref("freshers", dateRange)}
             icon={<Sprout className="h-5 w-5" />}
             total={overview?.totalFreshers || 0}
             newCount={overview?.newFreshers || 0}
@@ -442,6 +437,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Experienced"
+            totalHref={segmentUsersHref("experienced")}
+            newHref={segmentUsersHref("experienced", dateRange)}
             icon={<BriefcaseBusiness className="h-5 w-5" />}
             total={overview?.totalExperienced || 0}
             newCount={overview?.newExperienced || 0}
@@ -452,6 +449,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Experience Not Added"
+            totalHref={segmentUsersHref("experience_not_added")}
+            newHref={segmentUsersHref("experience_not_added", dateRange)}
             icon={<CircleHelp className="h-5 w-5" />}
             total={overview?.totalExperienceNotAdded || 0}
             newCount={overview?.newExperienceNotAdded || 0}
@@ -469,6 +468,8 @@ const CandidatesDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard
             title="Daily Active Users"
+            totalLabel="Last 24 hours"
+            totalHref={segmentUsersHref("active_1d")}
             icon={<UserCheck className="h-5 w-5" />}
             total={overview?.dailyActive || 0}
             newCount={0}
@@ -479,6 +480,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Weekly Active Users"
+            totalLabel="Last 7 days"
+            totalHref={segmentUsersHref("active_7d")}
             icon={<Activity className="h-5 w-5" />}
             total={overview?.weeklyActive || 0}
             newCount={0}
@@ -489,6 +492,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Monthly Active Users"
+            totalLabel="Last 30 days"
+            totalHref={segmentUsersHref("active_30d")}
             icon={<Activity className="h-5 w-5" />}
             total={overview?.monthlyActive || 0}
             newCount={0}
@@ -499,6 +504,8 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Inactive Users (30 days)"
+            totalLabel="Now"
+            totalHref={segmentUsersHref("inactive_30d")}
             icon={<UserX className="h-5 w-5" />}
             total={overview?.inactiveUsers || 0}
             newCount={0}
@@ -509,6 +516,7 @@ const CandidatesDashboard: React.FC = () => {
           />
           <MetricCard
             title="Not Active for 90 Days"
+            totalHref={segmentUsersHref("inactive_90d")}
             icon={<Clock className="h-5 w-5" />}
             total={overview?.totalInactive90Days || 0}
             newCount={overview?.newInactive90Days || 0}
