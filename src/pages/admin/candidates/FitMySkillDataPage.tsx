@@ -48,6 +48,9 @@ import {
 } from "@/components/ui/table";
 import { fitmyskillLeadsApi } from "@/api/fitmyskillLeads";
 import { LocationAutocomplete } from "@/components/ui/location-autocomplete";
+import { PlaceFilter } from "@/components/admin/users/PlaceFilter";
+import { AGE_OPTIONS } from "@/components/admin/users/candidateSegments";
+import { placeLabel } from "@/components/admin/users/places";
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import type { Location } from "@/types/location";
 import {
@@ -194,6 +197,8 @@ interface Draft {
   dreamJobRadiusPlace: Location | null;
   dreamJobRadiusKm: string;
   gender: string;
+  ageBands: string[];
+  place: string[]; // where they live
   ageMin: string;
   ageMax: string;
   lastActive: string; // "" | 7d | 30d | 90d | custom (custom is UI only)
@@ -675,9 +680,16 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         </FilterGroup>
 
         <FilterGroup title="Personal">
+          <Field label="Location">
+            <PlaceFilter
+              value={draft.place}
+              onChange={(v) => set("place", v)}
+              showCounts={false}
+            />
+          </Field>
           <RadiusFields
             idPrefix={`${idPrefix}-cur-radius`}
-            label="Candidate location"
+            label="Near a place"
             place={draft.currentRadiusPlace}
             km={draft.currentRadiusKm}
             onPlace={(loc) => set("currentRadiusPlace", loc)}
@@ -701,6 +713,14 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
               </SelectContent>
             </Select>
           </Field>
+          <Field label="Age">
+            <CheckboxList
+              idPrefix={`${idPrefix}-age`}
+              options={AGE_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+              selected={draft.ageBands}
+              onChange={(v) => set("ageBands", v)}
+            />
+          </Field>
           <RangeInputs
             minLabel="Age min"
             maxLabel="Age max"
@@ -709,6 +729,10 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
             onMin={(v) => set("ageMin", v)}
             onMax={(v) => set("ageMax", v)}
           />
+          <p className="text-xs text-muted-foreground">
+            Totals differ from the Candidate Dashboard: this page lists only people who
+            agreed to course suggestions, and includes test accounts.
+          </p>
         </FilterGroup>
 
         <FilterGroup title="Activity">
@@ -1300,6 +1324,8 @@ const FitMySkillDataPage: React.FC = () => {
         dreamJobRadiusPlace: placeFromParams(p, "dreamJob"),
         dreamJobRadiusKm: p.get("dreamJobRadiusKm") ?? DEFAULT_RADIUS_KM,
         gender: p.get("gender") ?? "",
+        ageBands: splitList(p.get("ageBands")),
+        place: splitList(p.get("place")),
         ageMin: p.get("ageMin") ?? "",
         ageMax: p.get("ageMax") ?? "",
         lastActive,
@@ -1374,6 +1400,8 @@ const FitMySkillDataPage: React.FC = () => {
       writeRadius(next, "dreamJob", draft.dreamJobRadiusPlace, draft.dreamJobRadiusKm);
       writeRadius(next, "current", draft.currentRadiusPlace, draft.currentRadiusKm);
       setOrDelete(next, "gender", draft.gender);
+      setOrDelete(next, "ageBands", draft.ageBands.join(","));
+      setOrDelete(next, "place", draft.place.join(","));
       setOrDelete(next, "ageMin", draft.ageMin);
       setOrDelete(next, "ageMax", draft.ageMax);
       const custom = draft.lastActive === "custom";
@@ -1514,6 +1542,10 @@ const FitMySkillDataPage: React.FC = () => {
           return fromList(catalog?.leadStatuses) ?? value;
         case "gender":
           return fromList(catalog?.genders) ?? value;
+        case "ageBands":
+          return AGE_OPTIONS.find((o) => o.key === value)?.label ?? value;
+        case "place":
+          return placeLabel(value);
         case "degree":
           return degreeLabel(catalog, value) ?? value;
         case "dreamJobTitles":
@@ -1579,6 +1611,8 @@ const FitMySkillDataPage: React.FC = () => {
     listChips("fieldOfStudyIds", "Stream");
     listChips("workStatuses", "Status");
     listChips("leadStatuses", "Lead");
+    listChips("place", "Location");
+    listChips("ageBands", "Age");
 
     const radiusChip = (prefix: RadiusPrefix, label: string) => {
       const km = params.get(`${prefix}RadiusKm`);
@@ -1598,7 +1632,7 @@ const FitMySkillDataPage: React.FC = () => {
       });
     };
     radiusChip("dreamJob", "Dream location");
-    radiusChip("current", "Location");
+    radiusChip("current", "Near");
 
     const range = (label: string, minKey: string, maxKey: string, unit = "") => {
       const min = params.get(minKey);
