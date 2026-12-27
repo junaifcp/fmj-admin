@@ -55,6 +55,15 @@ import {
   WHATSAPP_TEMPLATE_LABELS,
 } from "@/components/admin/employers/employerLabels";
 import SourceBadge from "@/components/admin/employers/SourceBadge";
+import {
+  TEAM_BADGE,
+  teamMemberName,
+  teamOfLine,
+  teamOwnerName,
+  teamRoleLabel,
+  teamSectionTitle,
+  teamStatusLabel,
+} from "@/components/admin/employers/teamLabels";
 import CvDropRowMenu from "@/components/admin/employers/CvDropRowMenu";
 import RecordPaymentDialog from "@/components/admin/employers/RecordPaymentDialog";
 import { PAYMENT_METHOD_LABELS, paymentSourceLabel } from "@/components/admin/employers/paymentLabels";
@@ -273,6 +282,19 @@ const EmployerDetail: React.FC = () => {
   if (!detail) return null;
 
   const { user, profile, company, careerPage, cvDrop, stats } = detail;
+  // Employer user management 7.1. Both are missing on an API older than 7.1.
+  const team = detail.team ?? null;
+  const teamMembers = detail.teamMembers ?? [];
+  /** A member has no company of their own: say whose team they are on, with a link to the Owner. */
+  const teamLine = team && (
+    <>
+      {teamOfLine(team)} (owner{" "}
+      <OwnerLink id={team.ownerUserId} role="employer">
+        {teamOwnerName(team)}
+      </OwnerLink>
+      )
+    </>
+  );
   const name = personName(user);
   const initials = (name.match(/\b\w/g) || [user.email[0]]).slice(0, 2).join("").toUpperCase();
   const wa = profile.whatsapp;
@@ -381,13 +403,22 @@ const EmployerDetail: React.FC = () => {
                   <h1 className="text-2xl font-extrabold tracking-tight">{name}</h1>
                   <RecruiterStatusBadge isActive={profile.isActive} deletedAt={profile.deletedAt} />
                   <SourceBadge source={acq?.source ?? null} />
-                  {!profile.basicInfoProvided && <Badge variant="secondary">Not onboarded</Badge>}
+                  {team && (
+                    <Badge variant="secondary">
+                      {TEAM_BADGE} · {teamRoleLabel(team.role)}
+                    </Badge>
+                  )}
+                  {!team && !profile.basicInfoProvided && <Badge variant="secondary">Not onboarded</Badge>}
                 </div>
                 <div className="text-sm text-muted-foreground">{user.email}</div>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span>{company?.name || "No company"}</span>
-                  {company && <CompanyVerificationBadge value={company.verified} />}
-                </div>
+                {team ? (
+                  <div className="text-sm">{teamLine}</div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span>{company?.name || "No company"}</span>
+                    {company && <CompanyVerificationBadge value={company.verified} />}
+                  </div>
+                )}
                 <div className="text-xs text-muted-foreground">
                   Joined {fmtDate(user.createdAt)} · Last active {fmtDate(user.lastActive)} · WhatsApp:{" "}
                   {waStatus}
@@ -598,7 +629,9 @@ const EmployerDetail: React.FC = () => {
                 <div>
                   <dt className="text-muted-foreground">Company</dt>
                   <dd className="flex flex-wrap items-center gap-2">
-                    {company ? (
+                    {team ? (
+                      <span>{teamLine}</span>
+                    ) : company ? (
                       <>
                         <Link
                           to={`${PATHS.ADMIN.HIRING.COMPANIES}?tab=all&ownerId=${user._id}`}
@@ -632,6 +665,52 @@ const EmployerDetail: React.FC = () => {
               </dl>
             </CardContent>
           </Card>
+          {teamMembers.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{teamSectionTitle(teamMembers)}</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  People this employer added to the account. They are managed from the employer&apos;s Users page.
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Member</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Added</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {teamMembers.map((m) => (
+                        <TableRow key={m.userId ?? m.email}>
+                          <TableCell>
+                            <OwnerLink id={m.userId} role="employer" className="font-medium">
+                              {teamMemberName(m)}
+                            </OwnerLink>
+                            {/* An invite sent with no name already shows the email as its first line. */}
+                            {teamMemberName(m) !== m.email && (
+                              <div className="text-xs text-muted-foreground">{m.email}</div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm">{teamRoleLabel(m.role)}</TableCell>
+                          <TableCell>
+                            <Badge variant={m.status === "active" ? "outline" : "secondary"}>
+                              {teamStatusLabel(m.status)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{fmtDate(m.invitedAt)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* Jobs */}
