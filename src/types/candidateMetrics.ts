@@ -1,4 +1,12 @@
 // src/types/candidateMetrics.ts
+import type { CandidateSegment } from "@/components/admin/users/candidateSegments";
+
+export interface SegmentCount {
+  total: number;
+  /** Signed up in the date range. */
+  inRange: number;
+}
+
 export interface CandidateOverviewMetrics {
   totalCandidates: number;
   newCandidates: number;
@@ -41,6 +49,10 @@ export interface CandidateOverviewMetrics {
   newNotApplied: number;
   totalInactive90Days: number;
   newInactive90Days: number;
+  /** Candidate Profile Quality. Missing on a server older than this app. */
+  quality?: Partial<
+    Record<CandidateSegment | "phoneVerified" | "whatsappVerified", SegmentCount>
+  >;
 }
 
 export interface ApplicationMetrics {

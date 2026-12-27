@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   getUsers,
   deleteUser,
@@ -78,6 +79,10 @@ import {
   segmentLabel,
   type CandidateSegment,
 } from "@/components/admin/users/candidateSegments";
+import {
+  readUserListUrl,
+  writeUserListUrl,
+} from "@/components/admin/users/userListUrl";
 import { cn } from "@/lib/utils";
 
 /** The app mounts only Sonner, so messages go there. */
@@ -94,7 +99,25 @@ const toast = ({
     ? sonnerToast.error(title, { description })
     : sonnerToast(title, { description });
 
+/** "26 Dec 2026", or a range, for the chip above the table. */
+const signupDaysLabel = ({ from, to }: { from?: string; to?: string }) => {
+  const day = (d: string) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  if (from && to) return from === to ? day(from) : `${day(from)} to ${day(to)}`;
+  return from ? `from ${day(from)}` : `up to ${day(to!)}`;
+};
+
+const nonEmpty = (filters: UserListFilters): UserListFilters | undefined =>
+  Object.keys(filters).length > 0 ? filters : undefined;
+
 const UsersPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The dashboard cards open this page with filters in the address.
+  const [linked] = useState(() => readUserListUrl(searchParams));
   const [users, setUsers] = useState<PaginationResponse<AdminUser> | null>(
     null
   );
@@ -110,13 +133,17 @@ const UsersPage: React.FC = () => {
   const [filterRadius, setFilterRadius] = useState<number>(50000); // Default 50km in meters
   const [filterSkills, setFilterSkills] = useState<string[]>([]);
   const [filterJobTitles, setFilterJobTitles] = useState<string[]>([]);
-  const [filterDateFrom, setFilterDateFrom] = useState("");
-  const [filterDateTo, setFilterDateTo] = useState("");
-  const [filterSegments, setFilterSegments] = useState<CandidateSegment[]>([]);
+  const [filterDateFrom, setFilterDateFrom] = useState(
+    linked.dateRange?.from ?? ""
+  );
+  const [filterDateTo, setFilterDateTo] = useState(linked.dateRange?.to ?? "");
+  const [filterSegments, setFilterSegments] = useState<CandidateSegment[]>(
+    linked.segments ?? []
+  );
   // What the list (and Export) uses: set on Apply, not while typing in the panel.
   const [appliedFilters, setAppliedFilters] = useState<
     UserListFilters | undefined
-  >(undefined);
+  >(nonEmpty(linked));
   const hasActiveFilters = !!appliedFilters;
   const [exporting, setExporting] = useState(false);
 
@@ -171,7 +198,7 @@ const UsersPage: React.FC = () => {
       filters.dateRange = { from: filterDateFrom, to: filterDateTo };
     }
     if (filterSegments.length > 0) filters.segments = filterSegments;
-    return Object.keys(filters).length > 0 ? filters : undefined;
+    return nonEmpty(filters);
   };
 
   const fetchUsers = async (
@@ -204,6 +231,35 @@ const UsersPage: React.FC = () => {
     return () => clearTimeout(debounceTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, appliedFilters]);
+
+  // The address this page last wrote or read; any other one is a link or Back/Forward.
+  const knownUrl = useRef(searchParams.toString());
+
+  /** Use these filters for the list and Export, and keep the address in step. */
+  const applyFilters = (next: UserListFilters | undefined) => {
+    setAppliedFilters(next);
+    setSelectedUsers([]);
+    const params = writeUserListUrl(next);
+    if (params.toString() !== knownUrl.current) {
+      knownUrl.current = params.toString();
+      setSearchParams(params);
+    }
+  };
+
+  useEffect(() => {
+    if (searchParams.toString() === knownUrl.current) return;
+    knownUrl.current = searchParams.toString();
+    const fromUrl = readUserListUrl(searchParams);
+    setFilterSegments(fromUrl.segments ?? []);
+    setFilterDateFrom(fromUrl.dateRange?.from ?? "");
+    setFilterDateTo(fromUrl.dateRange?.to ?? "");
+    setSelectedUsers([]);
+    // Location, skills and job titles are not in the address: they stay as they are.
+    setAppliedFilters((prev) => {
+      const { segments: _s, dateRange: _d, ...rest } = prev ?? {};
+      return nonEmpty({ ...rest, ...fromUrl });
+    });
+  }, [searchParams]);
 
   const openDeleteDialog = (user: AdminUser) => {
     setUserToDelete(user);
@@ -481,8 +537,7 @@ const UsersPage: React.FC = () => {
   // Filter handlers
   const handleApplyFilters = () => {
     // A new object each time, so the list effect refetches (once) even if already active.
-    setAppliedFilters(panelFilters());
-    setSelectedUsers([]);
+    applyFilters(panelFilters());
     toast({
       title: "Filters applied",
       description: "User list updated with filters",
@@ -497,8 +552,7 @@ const UsersPage: React.FC = () => {
     setFilterDateFrom("");
     setFilterDateTo("");
     setFilterSegments([]);
-    setAppliedFilters(undefined);
-    setSelectedUsers([]);
+    applyFilters(undefined);
     toast({
       title: "Filters cleared",
       description: "Showing all users",
@@ -509,12 +563,15 @@ const UsersPage: React.FC = () => {
   const removeSegment = (key: CandidateSegment) => {
     const { segments = [], ...rest } = appliedFilters ?? {};
     const left = segments.filter((s) => s !== key);
-    const next: UserListFilters = left.length
-      ? { ...rest, segments: left }
-      : rest;
-    setAppliedFilters(Object.keys(next).length > 0 ? next : undefined);
+    applyFilters(nonEmpty(left.length ? { ...rest, segments: left } : rest));
     setFilterSegments((prev) => prev.filter((s) => s !== key));
-    setSelectedUsers([]);
+  };
+
+  const removeSignupDays = () => {
+    const { dateRange: _d, ...rest } = appliedFilters ?? {};
+    applyFilters(nonEmpty(rest));
+    setFilterDateFrom("");
+    setFilterDateTo("");
   };
 
   const toggleFilterPanel = () => {
@@ -524,7 +581,12 @@ const UsersPage: React.FC = () => {
   if (error) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{error}</AlertDescription>
+        <AlertDescription className="space-y-3">
+          <p>{error}</p>
+          <Button size="sm" variant="outline" onClick={handleClearFilters}>
+            Clear filters and reload
+          </Button>
+        </AlertDescription>
       </Alert>
     );
   }
@@ -607,9 +669,9 @@ const UsersPage: React.FC = () => {
               </Button>
             </div>
           </div>
-          {!!appliedFilters?.segments?.length && (
+          {(!!appliedFilters?.segments?.length || appliedFilters?.dateRange) && (
             <div className="flex flex-wrap items-center gap-2 pt-4">
-              {appliedFilters.segments.map((key) => (
+              {appliedFilters.segments?.map((key) => (
                 <Badge key={key} variant="secondary" className="gap-1 pr-1">
                   {segmentLabel(key)}
                   <button
@@ -622,6 +684,19 @@ const UsersPage: React.FC = () => {
                   </button>
                 </Badge>
               ))}
+              {appliedFilters.dateRange && (
+                <Badge variant="secondary" className="gap-1 pr-1">
+                  Signed up {signupDaysLabel(appliedFilters.dateRange)}
+                  <button
+                    type="button"
+                    onClick={removeSignupDays}
+                    aria-label="Remove filter signup dates"
+                    className="rounded-full p-0.5 hover:bg-foreground/10"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
             </div>
           )}
         </CardHeader>
