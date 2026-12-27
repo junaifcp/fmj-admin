@@ -1,5 +1,6 @@
 // src/pages/admin/candidates/CandidatesDashboard.tsx
 import React, { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Card,
   CardContent,
@@ -19,6 +20,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricCard } from "@/components/admin/MetricCard";
 import { ProfileQualitySection } from "@/components/admin/candidates/ProfileQualitySection";
+import { DemographicsSection } from "@/components/admin/candidates/DemographicsSection";
+import { DEMOGRAPHICS_KEY } from "@/components/admin/users/places";
 import { segmentUsersHref } from "@/components/admin/users/userListUrl";
 import {
   Users,
@@ -92,6 +95,7 @@ const PIE_COLORS = [
 ];
 
 const CandidatesDashboard: React.FC = () => {
+  const queryClient = useQueryClient();
   // State for metrics
   const [overview, setOverview] = useState<CandidateOverviewMetrics | null>(
     null
@@ -239,6 +243,7 @@ const CandidatesDashboard: React.FC = () => {
 
   // Refresh all data
   const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: [DEMOGRAPHICS_KEY] });
     Promise.all([
       fetchOverview(),
       fetchApplications(),
@@ -393,6 +398,11 @@ const CandidatesDashboard: React.FC = () => {
         dateRange={dateRange}
         rangeLabel={currentFilterLabel}
         isLoading={loadingOverview}
+      />
+
+      <DemographicsSection
+        dateRange={dateRange}
+        rangeLabel={currentFilterLabel}
       />
 
       {/* Profile Details Metrics */}

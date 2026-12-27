@@ -1,10 +1,32 @@
 // src/types/candidateMetrics.ts
-import type { CandidateSegment } from "@/components/admin/users/candidateSegments";
+import type {
+  AgeSegment,
+  CandidateSegment,
+} from "@/components/admin/users/candidateSegments";
 
 export interface SegmentCount {
   total: number;
   /** Signed up in the date range. */
   inRange: number;
+}
+
+export interface PlaceCount extends SegmentCount {
+  /** The Users and FitMySkill Data `place` filter value. */
+  value: string;
+  /** null = this level isn't known. */
+  name: string | null;
+  /** States of a country, cities of a state. */
+  children?: PlaceCount[];
+}
+
+export interface CandidateDemographics {
+  totalCandidates: number;
+  ages: Record<AgeSegment, SegmentCount>;
+  places: {
+    countries: PlaceCount[];
+    none: SegmentCount & { value: string };
+    unknown: SegmentCount & { value: string };
+  };
 }
 
 export interface CandidateOverviewMetrics {
@@ -51,7 +73,10 @@ export interface CandidateOverviewMetrics {
   newInactive90Days: number;
   /** Candidate Profile Quality. Missing on a server older than this app. */
   quality?: Partial<
-    Record<CandidateSegment | "phoneVerified" | "whatsappVerified", SegmentCount>
+    Record<
+      CandidateSegment | "phoneVerified" | "whatsappVerified",
+      SegmentCount
+    >
   >;
 }
 

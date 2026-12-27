@@ -3,6 +3,7 @@ import { createApiClient } from "./apiClient";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
 import { apiBaseUrl } from "@/config/env";
 import type {
+  CandidateDemographics,
   CandidateOverviewMetrics,
   ApplicationMetrics,
   AtsMetrics,
@@ -28,6 +29,15 @@ export const candidateMetricsApi = {
     if (to) params.set("to", to);
     const url = params.toString() ? `/overview?${params}` : "/overview";
     const res = await client.get(url);
+    return res.data.data;
+  },
+
+  /** Age and location reports; without a range, the all-time numbers only. */
+  async getDemographics(
+    from?: string,
+    to?: string
+  ): Promise<CandidateDemographics> {
+    const res = await client.get("/demographics", { params: { from, to } });
     return res.data.data;
   },
 

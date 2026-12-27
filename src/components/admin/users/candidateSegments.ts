@@ -3,6 +3,21 @@
 
 const ANY_HINT = "Choosing more than one shows people in any of them";
 
+/** Age today; a birth date that makes someone younger than 14 is one to check. */
+export const AGE_OPTIONS = [
+  { key: "age_under_18", label: "14–17" },
+  { key: "age_18_21", label: "18–21" },
+  { key: "age_22_25", label: "22–25" },
+  { key: "age_26_30", label: "26–30" },
+  { key: "age_31_35", label: "31–35" },
+  { key: "age_36_40", label: "36–40" },
+  { key: "age_41_50", label: "41–50" },
+  { key: "age_over_50", label: "Over 50" },
+  { key: "age_check", label: "Check date" },
+  { key: "age_none", label: "Not added" },
+] as const;
+export type AgeSegment = (typeof AGE_OPTIONS)[number]["key"];
+
 export const SEGMENT_GROUPS = [
   {
     title: "Profile",
@@ -11,6 +26,12 @@ export const SEGMENT_GROUPS = [
       { key: "education_not_added", label: "Education Not Added" },
       { key: "dream_job_not_added", label: "Dream Job Not Added" },
     ],
+  },
+  {
+    title: "Age",
+    prefix: "Age",
+    hint: ANY_HINT,
+    options: AGE_OPTIONS,
   },
   {
     title: "Experience",
@@ -138,7 +159,7 @@ export const segmentLabel = (key: CandidateSegment): string => {
 
 export function toggleSegment(
   selected: CandidateSegment[],
-  key: CandidateSegment
+  key: CandidateSegment,
 ): CandidateSegment[] {
   if (selected.includes(key)) return selected.filter((s) => s !== key);
   const replaced = ONE_OF.find((set) => set.includes(key)) ?? [];
