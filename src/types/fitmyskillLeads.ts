@@ -144,6 +144,8 @@ export const LEAD_LIST_ARRAY_KEYS = [
   "workStatuses",
   "leadStatuses",
   "currentOccupations", // 8.3: occupation ids of the current job
+  "ageBands", // CTO-423: the Candidate Dashboard's age bands and places
+  "place",
 ] as const;
 
 export const LEAD_LIST_SCALAR_KEYS = [

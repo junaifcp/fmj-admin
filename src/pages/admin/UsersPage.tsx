@@ -75,6 +75,8 @@ import {
 } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import { CandidateStatusFilter } from "@/components/admin/users/CandidateStatusFilter";
+import { PlaceFilter } from "@/components/admin/users/PlaceFilter";
+import { placeLabel } from "@/components/admin/users/places";
 import {
   segmentLabel,
   type CandidateSegment,
@@ -140,6 +142,9 @@ const UsersPage: React.FC = () => {
   const [filterSegments, setFilterSegments] = useState<CandidateSegment[]>(
     linked.segments ?? []
   );
+  const [filterPlaces, setFilterPlaces] = useState<string[]>(
+    linked.places ?? []
+  );
   // What the list (and Export) uses: set on Apply, not while typing in the panel.
   const [appliedFilters, setAppliedFilters] = useState<
     UserListFilters | undefined
@@ -198,6 +203,7 @@ const UsersPage: React.FC = () => {
       filters.dateRange = { from: filterDateFrom, to: filterDateTo };
     }
     if (filterSegments.length > 0) filters.segments = filterSegments;
+    if (filterPlaces.length > 0) filters.places = filterPlaces;
     return nonEmpty(filters);
   };
 
@@ -251,12 +257,13 @@ const UsersPage: React.FC = () => {
     knownUrl.current = searchParams.toString();
     const fromUrl = readUserListUrl(searchParams);
     setFilterSegments(fromUrl.segments ?? []);
+    setFilterPlaces(fromUrl.places ?? []);
     setFilterDateFrom(fromUrl.dateRange?.from ?? "");
     setFilterDateTo(fromUrl.dateRange?.to ?? "");
     setSelectedUsers([]);
-    // Location, skills and job titles are not in the address: they stay as they are.
+    // Distance, skills and job titles are not in the address: they stay as they are.
     setAppliedFilters((prev) => {
-      const { segments: _s, dateRange: _d, ...rest } = prev ?? {};
+      const { segments: _s, places: _p, dateRange: _d, ...rest } = prev ?? {};
       return nonEmpty({ ...rest, ...fromUrl });
     });
   }, [searchParams]);
@@ -552,6 +559,7 @@ const UsersPage: React.FC = () => {
     setFilterDateFrom("");
     setFilterDateTo("");
     setFilterSegments([]);
+    setFilterPlaces([]);
     applyFilters(undefined);
     toast({
       title: "Filters cleared",
@@ -565,6 +573,13 @@ const UsersPage: React.FC = () => {
     const left = segments.filter((s) => s !== key);
     applyFilters(nonEmpty(left.length ? { ...rest, segments: left } : rest));
     setFilterSegments((prev) => prev.filter((s) => s !== key));
+  };
+
+  const removePlace = (place: string) => {
+    const { places = [], ...rest } = appliedFilters ?? {};
+    const left = places.filter((p) => p !== place);
+    applyFilters(nonEmpty(left.length ? { ...rest, places: left } : rest));
+    setFilterPlaces((prev) => prev.filter((p) => p !== place));
   };
 
   const removeSignupDays = () => {
@@ -669,7 +684,9 @@ const UsersPage: React.FC = () => {
               </Button>
             </div>
           </div>
-          {(!!appliedFilters?.segments?.length || appliedFilters?.dateRange) && (
+          {(!!appliedFilters?.segments?.length ||
+            !!appliedFilters?.places?.length ||
+            appliedFilters?.dateRange) && (
             <div className="flex flex-wrap items-center gap-2 pt-4">
               {appliedFilters.segments?.map((key) => (
                 <Badge key={key} variant="secondary" className="gap-1 pr-1">
@@ -678,6 +695,19 @@ const UsersPage: React.FC = () => {
                     type="button"
                     onClick={() => removeSegment(key)}
                     aria-label={`Remove filter ${segmentLabel(key)}`}
+                    className="rounded-full p-0.5 hover:bg-foreground/10"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+              {appliedFilters.places?.map((place) => (
+                <Badge key={place} variant="secondary" className="gap-1 pr-1">
+                  Location: {placeLabel(place)}
+                  <button
+                    type="button"
+                    onClick={() => removePlace(place)}
+                    aria-label={`Remove filter location ${placeLabel(place)}`}
                     className="rounded-full p-0.5 hover:bg-foreground/10"
                   >
                     <X className="h-3 w-3" />
@@ -1261,9 +1291,18 @@ const UsersPage: React.FC = () => {
               onChange={setFilterSegments}
             />
 
-            {/* Location Filter */}
-            <div className="space-y-3">
+            <div
+              role="group"
+              aria-label="Location"
+              className="space-y-3"
+            >
               <Label>Location</Label>
+              <PlaceFilter value={filterPlaces} onChange={setFilterPlaces} />
+            </div>
+
+            {/* Distance Filter */}
+            <div className="space-y-3">
+              <Label>Near a place</Label>
               <LocationAutocomplete
                 value={filterLocation}
                 onChange={setFilterLocation}
@@ -1391,6 +1430,7 @@ const UsersPage: React.FC = () => {
                 disabled={
                   !hasActiveFilters &&
                   filterSegments.length === 0 &&
+                  filterPlaces.length === 0 &&
                   !filterLocation &&
                   filterSkills.length === 0 &&
                   filterJobTitles.length === 0 &&
@@ -1423,10 +1463,18 @@ const UsersPage: React.FC = () => {
                       </span>
                     </div>
                   )}
+                  {filterPlaces.length > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Location:</span>
+                      <span className="font-medium">
+                        {filterPlaces.length} selected
+                      </span>
+                    </div>
+                  )}
                   {filterLocation && (
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Location:</span>
+                        <span className="text-muted-foreground">Near:</span>
                         <span className="font-medium truncate ml-2">
                           {filterLocation.formattedAddress}
                         </span>

@@ -234,6 +234,8 @@ export type UserListFilters = {
   jobTitles?: string[];
   dateRange?: { from?: string; to?: string };
   segments?: CandidateSegment[];
+  /** Where they live: any of these (components/admin/users/places.ts). */
+  places?: string[];
 };
 
 /** Query string for the Users list; the export sends the same one. */
@@ -261,6 +263,7 @@ export const buildUserListParams = (
   if (filters?.segments?.length) {
     params.set("segments", filters.segments.join(","));
   }
+  if (filters?.places?.length) params.set("place", filters.places.join(","));
   return params;
 };
 

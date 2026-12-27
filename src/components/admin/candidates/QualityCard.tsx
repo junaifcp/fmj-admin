@@ -24,7 +24,7 @@ interface QualityCardProps {
 }
 
 /** Full numbers (not 7.6K), so they can be compared with the list they open. */
-const Count: React.FC<{
+export const Count: React.FC<{
   value?: number;
   href?: string;
   label: string;
