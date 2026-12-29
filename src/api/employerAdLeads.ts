@@ -4,7 +4,8 @@
 // docs/meta-employer-leads/api-contract.md "Admin (1.1)".
 // Employer lead conversion 4.1: the list's `reason` and `holdFor` filters and `meta.counts`.
 // 4.2: edit a lead, Convert (one, some or every ready lead), Retry and Reopen.
-// 4.3: the city names (list, set a place) and Change sign-in email.
+// 4.3: the city names (list, set a place) and Change sign-in email. Ad form confirm 5.1: that
+// change emails nobody any more.
 import { createApiClient } from "./apiClient";
 import { getAuthToken, clearTokenCache } from "@/utils/auth";
 import { apiBaseUrl } from "@/config/env";
@@ -13,6 +14,7 @@ import type {
   AdLeadConvertMany,
   AdLeadDetail,
   AdLeadEdit,
+  AdLeadEmailChange,
   AdLeadList,
   AdLeadListParams,
   AdLeadUploadResult,
@@ -27,7 +29,10 @@ const client = createApiClient({
   onAuthError: () => clearTokenCache(),
 });
 
-/** Edit, Reopen and a city name check leads before they answer; Change email sends an email. */
+/**
+ * Edit, Reopen and a city name check leads before they answer; Change email sends an email on
+ * an older backend.
+ */
 const CHECK_TIMEOUT_MS = 60_000;
 
 const leadPath = (id: string) => `/${encodeURIComponent(id)}`;
@@ -101,12 +106,13 @@ export const employerAdLeadsApi = {
     return res.data.data;
   },
   /**
-   * For a converted lead whose account was made from it and never signed in to: changes
-   * the sign-in email and sends the welcome email again. `failed`: the email was changed,
-   * the welcome email was not sent; the same call again sends it. 409 ALREADY_SIGNED_IN,
-   * EMAIL_TAKEN; 400 for a bad address or an account that was not made from a lead.
+   * For a converted lead whose account was made from it, never signed in to and not
+   * confirmed: changes the sign-in email. Nothing is emailed (docs/ad-form-confirm locked
+   * 34); `changed: false` = the account already had this email. An older backend sends the
+   * welcome email again and answers `welcome`. 409 ALREADY_SIGNED_IN, EMAIL_TAKEN; 400 for
+   * a bad address or an account that was not made from a lead.
    */
-  async changeLeadEmail(id: string, email: string): Promise<{ welcome: "sent" | "failed" }> {
+  async changeLeadEmail(id: string, email: string): Promise<AdLeadEmailChange> {
     const res = await client.post(`${leadPath(id)}/change-email`, { email }, { timeout: CHECK_TIMEOUT_MS });
     return res.data.data;
   },

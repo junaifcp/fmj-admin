@@ -1,6 +1,8 @@
 // Employer lead conversion 4.3 (locked 46): change the sign-in email of an account that was
-// made from a lead and that nobody has signed in to. The welcome email goes out again, to
-// the new address, with a new sign-in link.
+// made from a lead and that nobody has signed in to.
+// Ad form confirm 5.1 (docs/ad-form-confirm locked 34): nothing is emailed; the recruiter
+// shares the confirm link. A backend from before that still sends the welcome email again,
+// and the dialog then reads as it did.
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -10,17 +12,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { changeEmailError, changeEmailToast, emailProblem, leadApiError } from "./leadActions";
+import type { AdLeadConfirm } from "@/types/employerAdLeads";
+import { changeEmailError, changeEmailHelp, changeEmailToast, emailProblem, leadApiError } from "./leadActions";
 
 const ChangeEmailDialog: React.FC<{
   open: boolean;
   leadId: string;
   /** The lead's email now: the account's sign-in email. */
   currentEmail: string | null;
-  /** The last welcome email could not be sent: the same address again sends it. */
+  /** The lead's `confirm`: undefined from an older backend. */
+  confirm: AdLeadConfirm | null | undefined;
+  /** Older backend only: the last welcome email could not be sent; the same address again sends it. */
   welcomeFailed: boolean;
   onClose: () => void;
-}> = ({ open, leadId, currentEmail, welcomeFailed, onClose }) => {
+}> = ({ open, leadId, currentEmail, confirm, welcomeFailed, onClose }) => {
   const queryClient = useQueryClient();
   const [email, setEmail] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -34,9 +39,8 @@ const ChangeEmailDialog: React.FC<{
   const change = useMutation({
     mutationFn: (address: string) => employerAdLeadsApi.changeLeadEmail(leadId, address),
     onSuccess: (r) => {
-      const t = changeEmailToast(r.welcome);
-      if (r.welcome === "sent") toast.success(t.title);
-      else toast.warning(t.title, { description: t.description });
+      const t = changeEmailToast(r);
+      toast[t.kind](t.title, { description: t.description });
       void queryClient.invalidateQueries({ queryKey: employerAdLeadKeys.all });
       onClose();
     },
@@ -61,9 +65,7 @@ const ChangeEmailDialog: React.FC<{
         <form onSubmit={submit} noValidate className="space-y-4">
           <DialogHeader>
             <DialogTitle>Change sign-in email</DialogTitle>
-            <DialogDescription>
-              The employer has not signed in yet. The welcome email will be sent again to the new address.
-            </DialogDescription>
+            <DialogDescription>{changeEmailHelp(confirm)}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="text-sm">
