@@ -4,13 +4,20 @@
 // take them from the Job desk and send the sign-up link. The lead links to the company
 // when the employer signs up (docs/recruiter-posting-removal). Filters live in the URL;
 // ?lead= opens the drawer. Toasts: sonner.
+// Employer lead conversion 4.1 (docs/employer-lead-conversion/phases/04.1): the tabs follow
+// the conversion states (locked 44) and the page opens on Needs review, which has a Reason
+// and a Holder filter. An older backend (no `meta.counts`, 400 on the new tab values) keeps
+// the tabs and columns from before.
+// 4.2: on the Ready tab, Convert selected and Convert all ready ({n}); the table also asks
+// again every 10 seconds while a row is queued or converting.
+// 4.3: City names ({n}) beside Uploads, where n is the number of spellings with no place.
 import React from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, History, RefreshCw, Search, UserRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, MapPin, RefreshCw, Search, UserRound, X, Zap } from "lucide-react";
 import { employerAdLeadsApi, employerAdLeadKeys } from "@/api/employerAdLeads";
-import type { AdLeadItem } from "@/types/employerAdLeads";
+import type { AdLeadConvertMany, AdLeadItem, ConversionReason } from "@/types/employerAdLeads";
 import type { RecruiterListRow } from "@/types/recruiterAdmin";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RecruiterPicker } from "@/components/admin/recruiters/DeskActions";
@@ -27,9 +35,37 @@ import UploadCard from "@/components/admin/employerLeads/UploadCard";
 import LeadsTable from "@/components/admin/employerLeads/LeadsTable";
 import LeadDrawer from "@/components/admin/employerLeads/LeadDrawer";
 import BatchesSheet from "@/components/admin/employerLeads/BatchesSheet";
-import { allCount, LIST_TABS, readListParams } from "@/components/admin/employerLeads/employerLeadsFormat";
+import CityNamesSheet from "@/components/admin/employerLeads/CityNamesSheet";
+import {
+  allCount,
+  cityNamesLabel,
+  CONVERSION_REASONS,
+  CONVERSION_TABS,
+  isConversionTab,
+  isNewOnlyStatus,
+  LIST_TABS,
+  listStatusFor,
+  readListParams,
+  reasonLabel,
+  tabCount,
+  WITH_ACCOUNT_TAB,
+} from "@/components/admin/employerLeads/employerLeadsFormat";
+import {
+  conflictText,
+  convertAllBody,
+  convertManySentence,
+  convertManyToast,
+  isMoving,
+  leadApiError,
+} from "@/components/admin/employerLeads/leadActions";
 
 const PAGE_SIZE = 50;
+/** How often the table asks again while a row on the page is being checked or converted. */
+const CHECKING_REFETCH_MS = 10_000;
+const ALL_REASONS = "all";
+
+const errStatus = (e: unknown): number | undefined =>
+  typeof e === "object" && e !== null ? (e as { status?: number }).status : undefined;
 
 type Pending = { kind: "remove" | "release"; lead: Pick<AdLeadItem, "id" | "form"> } | null;
 
@@ -71,12 +107,34 @@ const EmployerLeads: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const listParams = { ...filters, limit: PAGE_SIZE };
+  // True once the backend turns out to be older than the conversion: old tabs, old columns.
+  const [legacy, setLegacy] = React.useState(false);
+  const status = listStatusFor(filters.status, !legacy);
+  const onReview = !legacy && status === "needs_review";
+  const listParams = {
+    ...filters,
+    status,
+    // The two filters belong to Needs review only.
+    reason: onReview ? filters.reason : undefined,
+    holdFor: onReview ? filters.holdFor : undefined,
+    limit: PAGE_SIZE,
+  };
   const list = useQuery({
     queryKey: employerAdLeadKeys.list(listParams),
     queryFn: () => employerAdLeadsApi.list(listParams),
     placeholderData: (prev) => prev,
+    // A 400 is the backend's answer, not a blip: asking again changes nothing.
+    retry: (failures, e) => errStatus(e) !== 400 && failures < 1,
+    refetchInterval: (query) => (query.state.data?.items.some(isMoving) ? CHECKING_REFETCH_MS : false),
   });
+
+  // An older backend answers 400 to a tab it does not know, and sends no `meta.counts`.
+  const unknownTab = !legacy && list.isError && errStatus(list.error) === 400 && isNewOnlyStatus(status);
+  const tabCounts = list.data?.tabCounts;
+  React.useEffect(() => {
+    if (unknownTab) setLegacy(true);
+    else if (tabCounts !== undefined && !list.isPlaceholderData) setLegacy(tabCounts === null);
+  }, [unknownTab, tabCounts, list.isPlaceholderData]);
 
   const refreshAll = () => void queryClient.invalidateQueries({ queryKey: employerAdLeadKeys.all });
 
@@ -94,15 +152,84 @@ const EmployerLeads: React.FC = () => {
     }),
   });
 
+  // 4.2 (Ready): the picked leads, and which Convert the dialog is about.
+  const onReady = !legacy && status === "ready";
+  const [picked, setPicked] = React.useState<ReadonlySet<string>>(new Set());
+  const [convertAsk, setConvertAsk] = React.useState<"selected" | "all" | null>(null);
+  const select = (ids: string[], on: boolean) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const convertMany = useMutation({
+    mutationFn: (body: AdLeadConvertMany) => employerAdLeadsApi.convertMany(body),
+    onSuccess: (r) => {
+      const t = convertManyToast(r);
+      if (r.queued > 0) toast.success(t.title, { description: t.description });
+      else toast.info(t.title, { description: t.description });
+      setPicked(new Set());
+      setConvertAsk(null);
+      refreshAll();
+    },
+    onError: (e) => {
+      const err = leadApiError(e);
+      toast.error("Could not convert the leads", { description: err.status === 409 ? conflictText(err) : err.message });
+      setConvertAsk(null);
+      refreshAll();
+    },
+  });
+
   const [recruiterOpen, setRecruiterOpen] = React.useState(false);
+  const [holderOpen, setHolderOpen] = React.useState(false);
   const [batchesOpen, setBatchesOpen] = React.useState(false);
+  const [citiesOpen, setCitiesOpen] = React.useState(false);
+  // 4.3: asked only once the backend is known to have the conversion (it sent `meta.counts`).
+  const hasConversion = !legacy && !!list.data?.tabCounts;
+  const cityCount = useQuery({
+    queryKey: employerAdLeadKeys.cityPlaceCount,
+    queryFn: () => employerAdLeadsApi.listCityPlaces({ status: "unresolved", limit: 1 }),
+    enabled: hasConversion,
+    select: (r) => r.meta.total,
+  });
 
   const data = list.data;
   const rows = data?.items ?? [];
   const totalPages = data?.meta?.totalPages ?? 1;
   const page = filters.page;
-  const tabValue = filters.status && filters.status !== "job_seeker" ? filters.status : filters.status ? "" : "all";
-  const hasFilters = !!(filters.q || filters.campaign || filters.recruiterId || filters.batchId || filters.from || filters.to);
+  const oldTabValue = filters.status && filters.status !== "job_seeker" ? filters.status : filters.status ? "" : "all";
+  // The conversion tabs: no status in the URL is the default tab; Job seeker is the chip.
+  const newTabValue = status && (isConversionTab(status) || status === WITH_ACCOUNT_TAB.key) ? status : "";
+  const reviewFilters = onReview && !!(filters.reason || filters.holdFor);
+  const hasFilters =
+    !!(filters.q || filters.campaign || filters.recruiterId || filters.batchId || filters.from || filters.to) ||
+    reviewFilters;
+  const emptyText = legacy
+    ? hasFilters || filters.status
+      ? "No leads match these filters"
+      : "No employer leads yet. Upload the Meta export."
+    : hasFilters || filters.status === "job_seeker"
+      ? "No leads match these filters"
+      : onReview
+        ? "No leads need review."
+        : "No leads on this tab.";
+
+  // The picks are of the rows in view: a lead that left the page (converted, filtered out,
+  // another page or tab) is no longer picked.
+  const rowIds = rows.map((r) => r.id).join(",");
+  React.useEffect(() => {
+    setPicked((prev) => {
+      if (prev.size === 0) return prev;
+      const inView = new Set(onReady ? rowIds.split(",") : []);
+      const next = new Set([...prev].filter((id) => inView.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [rowIds, onReady]);
+  const readyTotal = onReady ? (data?.meta?.total ?? 0) : 0;
+  const askCount = convertAsk === "all" ? readyTotal : picked.size;
 
   // A page emptied by Remove or Release: step back one page.
   React.useEffect(() => {
@@ -115,6 +242,13 @@ const EmployerLeads: React.FC = () => {
     update({ recruiter: r._id, rname: personName(r) });
     setRecruiterOpen(false);
   };
+  const pickHolder = (r: RecruiterListRow) => {
+    update({ holder: r._id, hname: personName(r) });
+    setHolderOpen(false);
+  };
+  /** Leaving Needs review drops its two filters. */
+  const pickTab = (v: string) =>
+    update({ status: v === "needs_review" ? null : v, reason: null, holder: null, hname: null });
 
   return (
     <div className="space-y-6">
@@ -136,6 +270,12 @@ const EmployerLeads: React.FC = () => {
               <CardDescription>Newest first. Click a row to see the form answers and history.</CardDescription>
             </div>
             <div className="flex gap-2">
+              {hasConversion && (
+                <Button variant="outline" size="sm" onClick={() => setCitiesOpen(true)}>
+                  <MapPin className="mr-1 h-4 w-4" />
+                  {cityNamesLabel(cityCount.data)}
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={() => setBatchesOpen(true)}>
                 <History className="mr-1 h-4 w-4" />
                 Uploads
@@ -153,19 +293,32 @@ const EmployerLeads: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Tabs value={tabValue} onValueChange={(v) => update({ status: v === "all" ? null : v })}>
-              <TabsList className="h-auto flex-wrap justify-start">
-                {LIST_TABS.map((t) => {
-                  const n = t.key === "all" ? allCount(data?.counts) : data?.counts?.[t.key];
-                  return (
+            {legacy ? (
+              <Tabs value={oldTabValue} onValueChange={(v) => update({ status: v === "all" ? null : v })}>
+                <TabsList className="h-auto flex-wrap justify-start">
+                  {LIST_TABS.map((t) => {
+                    const n = t.key === "all" ? allCount(data?.counts) : data?.counts?.[t.key];
+                    return (
+                      <TabsTrigger key={t.key} value={t.key}>
+                        {t.label}
+                        {data ? <span className="ml-1 text-muted-foreground">{n ?? 0}</span> : null}
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+              </Tabs>
+            ) : (
+              <Tabs value={newTabValue} onValueChange={pickTab}>
+                <TabsList className="h-auto flex-wrap justify-start">
+                  {[...CONVERSION_TABS, WITH_ACCOUNT_TAB].map((t) => (
                     <TabsTrigger key={t.key} value={t.key}>
                       {t.label}
-                      {data ? <span className="ml-1 text-muted-foreground">{n ?? 0}</span> : null}
+                      {data ? <span className="ml-1 text-muted-foreground">{tabCount(data, t.key)}</span> : null}
                     </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-            </Tabs>
+                  ))}
+                </TabsList>
+              </Tabs>
+            )}
             <Button
               variant={filters.status === "job_seeker" ? "default" : "outline"}
               size="sm"
@@ -174,6 +327,43 @@ const EmployerLeads: React.FC = () => {
               Job seeker
             </Button>
           </div>
+
+          {onReview && (
+            <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Needs review filters">
+              <div className="space-y-1">
+                <Label htmlFor="leads-reason" className="text-xs text-muted-foreground">
+                  Reason
+                </Label>
+                <Select
+                  value={filters.reason ?? ALL_REASONS}
+                  onValueChange={(v) => update({ reason: v === ALL_REASONS ? null : v })}
+                >
+                  <SelectTrigger id="leads-reason" className="w-[300px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_REASONS}>All reasons</SelectItem>
+                    {CONVERSION_REASONS.map((r: ConversionReason) => (
+                      <SelectItem key={r} value={r}>
+                        {reasonLabel(r)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Popover open={holderOpen} onOpenChange={setHolderOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" title="Leads held for one recruiter">
+                    <UserRound className="mr-1 h-4 w-4" />
+                    Holder
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-80">
+                  {holderOpen && <RecruiterPicker value={null} onPick={pickHolder} />}
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="relative flex-1">
@@ -235,6 +425,15 @@ const EmployerLeads: React.FC = () => {
                   onClear={() => update({ recruiter: null, rname: null })}
                 />
               )}
+              {onReview && filters.reason && (
+                <FilterChip label={`Reason: ${reasonLabel(filters.reason)}`} onClear={() => update({ reason: null })} />
+              )}
+              {onReview && filters.holdFor && (
+                <FilterChip
+                  label={`Holder: ${params.get("hname") || "selected"}`}
+                  onClear={() => update({ holder: null, hname: null })}
+                />
+              )}
               {filters.campaign && (
                 <FilterChip label={`Campaign: ${filters.campaign}`} onClear={() => update({ campaign: null })} />
               )}
@@ -255,7 +454,19 @@ const EmployerLeads: React.FC = () => {
                 size="sm"
                 onClick={() => {
                   setSearch("");
-                  update({ q: null, campaign: null, recruiter: null, rname: null, batch: null, bname: null, from: null, to: null });
+                  update({
+                    q: null,
+                    campaign: null,
+                    recruiter: null,
+                    rname: null,
+                    batch: null,
+                    bname: null,
+                    from: null,
+                    to: null,
+                    reason: null,
+                    holder: null,
+                    hname: null,
+                  });
                 }}
               >
                 Clear all
@@ -265,7 +476,7 @@ const EmployerLeads: React.FC = () => {
         </CardHeader>
 
         <CardContent>
-          {list.isError ? (
+          {list.isError && !unknownTab ? (
             <Alert variant="destructive">
               <AlertDescription className="flex items-center justify-between gap-4">
                 <span>{list.error instanceof Error ? list.error.message : "Could not load the leads"}</span>
@@ -274,7 +485,7 @@ const EmployerLeads: React.FC = () => {
                 </Button>
               </AlertDescription>
             </Alert>
-          ) : list.isPending ? (
+          ) : list.isPending || unknownTab ? (
             <div className="space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-14 w-full" />
@@ -282,14 +493,33 @@ const EmployerLeads: React.FC = () => {
             </div>
           ) : (
             <>
+              {onReady && (
+                <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Convert ready leads">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={picked.size === 0 || convertMany.isPending}
+                    onClick={() => setConvertAsk("selected")}
+                  >
+                    Convert selected{picked.size > 0 ? ` (${picked.size})` : ""}
+                  </Button>
+                  <Button size="sm" disabled={readyTotal === 0 || convertMany.isPending} onClick={() => setConvertAsk("all")}>
+                    <Zap className="mr-1 h-4 w-4" />
+                    Convert all ready ({readyTotal})
+                  </Button>
+                  {hasFilters && (
+                    <span className="text-xs text-muted-foreground">Only the ready leads that match the filters above.</span>
+                  )}
+                </div>
+              )}
               <LeadsTable
                 rows={rows}
                 dimmed={list.isFetching}
-                emptyText={
-                  hasFilters || filters.status
-                    ? "No leads match these filters"
-                    : "No employer leads yet. Upload the Meta export."
-                }
+                emptyText={emptyText}
+                conversionTabs={!legacy}
+                showReason={onReview}
+                selected={onReady ? picked : undefined}
+                onSelect={onReady ? select : undefined}
                 onOpen={(l) => openLead(l.id)}
                 onRelease={(l) => setPending({ kind: "release", lead: l })}
                 onRemove={(l) => setPending({ kind: "remove", lead: l })}
@@ -329,6 +559,8 @@ const EmployerLeads: React.FC = () => {
         onRemove={(l) => setPending({ kind: "remove", lead: l })}
       />
 
+      <CityNamesSheet open={citiesOpen} onClose={() => setCitiesOpen(false)} />
+
       <BatchesSheet
         open={batchesOpen}
         onClose={() => setBatchesOpen(false)}
@@ -338,6 +570,22 @@ const EmployerLeads: React.FC = () => {
         }}
       />
 
+      <ReasonDialog
+        open={convertAsk !== null}
+        title={
+          convertAsk === "all"
+            ? `Convert all ${askCount} ready ${askCount === 1 ? "lead" : "leads"}?`
+            : `Convert ${askCount} selected ${askCount === 1 ? "lead" : "leads"}?`
+        }
+        description={`${convertManySentence(askCount)} A lead whose employer is already on FitMyJob gets a job on their account instead.`}
+        confirmLabel="Convert"
+        hideReason
+        onCancel={() => setConvertAsk(null)}
+        onConfirm={async () => {
+          const body: AdLeadConvertMany = convertAsk === "all" ? convertAllBody(filters) : { ids: [...picked] };
+          await convertMany.mutateAsync(body).catch(() => {});
+        }}
+      />
       <ReasonDialog
         open={pending?.kind === "remove"}
         title="Remove this lead?"
