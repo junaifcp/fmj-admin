@@ -56,11 +56,40 @@ export interface AdLeadConversion {
   welcome: "sent" | "failed" | "skipped" | null;
   /** Locked 54: converted without telling the employer. Sent only when true. */
   noEmail?: boolean;
+  /**
+   * Ad form confirm (docs/ad-form-confirm): the lead's job is not live yet; it waits for the
+   * employer to confirm their email. Sent only when true.
+   */
+  jobWaiting?: boolean;
   attempts: number;
   errorCode: ConversionError | null;
   checkedAt: string | null;
   queuedAt: string | null;
   convertedAt: string | null;
+}
+
+/**
+ * Ad form confirm 2.4 (docs/ad-form-confirm locked 33): whether, when and how the employer of
+ * a converted lead confirmed their email. `emailChanged`: they confirmed a different address
+ * than the one on the lead; an admin's change does not count.
+ */
+export interface AdLeadConfirm {
+  state: "waiting" | "confirmed";
+  /** The last time the recruiter shared the confirm link. */
+  sharedAt: string | null;
+  confirmedAt: string | null;
+  /** `link`: the code of the confirm page. `sign_in`: a normal sign-in with a code or Google. */
+  confirmedVia: "link" | "sign_in" | null;
+  emailChanged: boolean;
+}
+
+/**
+ * `POST /:id/change-email`. `changed: false`: the account already had this email. A backend
+ * from before ad form confirm sends the welcome email again and answers `welcome` instead.
+ */
+export interface AdLeadEmailChange {
+  changed?: boolean;
+  welcome?: "sent" | "failed";
 }
 
 /** What one upload row will do. */
@@ -173,6 +202,8 @@ export interface AdLeadItem {
   removed: { at: string | null; by: string; reason: string } | null;
   /** 4.1: null on a lead that was never checked; missing from an older backend. */
   conversion?: AdLeadConversion | null;
+  /** Null on a lead that never waited for its employer; missing from an older backend. */
+  confirm?: AdLeadConfirm | null;
   /** The lead's company (its `companyId`). */
   company?: { id: string; name: string } | null;
   /** The job the conversion posted. */
@@ -191,7 +222,8 @@ export interface AdLeadDetail extends AdLeadItem {
   history: AdLeadHistoryRow[];
   /**
    * 4.2: the employer account the lead is linked to; null while it has none, missing from
-   * an older backend. `leadMade`: the account was made from a lead.
+   * an older backend. `leadMade`: the account was made from a lead. `signedIn` is also true
+   * once the employer confirmed their email.
    */
   account?: { userId: string; signedIn: boolean; leadMade: boolean } | null;
 }

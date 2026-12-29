@@ -10,8 +10,10 @@ import {
   canRelease,
   canRemove,
   changeEmailError,
+  changeEmailHelp,
   changeEmailToast,
   companyHref,
+  confirmLabel,
   conflictText,
   convertAllBody,
   convertManySentence,
@@ -24,13 +26,15 @@ import {
   fieldReasons,
   isMoving,
   jobHref,
+  jobLabel,
+  jobsWaitForEmployer,
   leadApiError,
   leadOffer,
   reasonField,
   welcomeLabel,
 } from "./leadActions.ts";
 import { CONVERSION_REASONS, CONVERSION_STATES } from "./employerLeadsFormat.ts";
-import type { AdLeadStatus } from "../../../types/employerAdLeads.ts";
+import type { AdLeadConfirm, AdLeadStatus } from "../../../types/employerAdLeads.ts";
 
 const STATUSES: readonly AdLeadStatus[] = ["pending", "account_created", "merged", "closed", "removed", "on_desk", "taken"];
 const conv = (state: string) => ({ state });
@@ -317,7 +321,98 @@ test("Change sign-in email: who gets the link, the errors and the toast", () => 
   );
   assert.equal(changeEmailError(leadApiError(new Error("Network Error"))), "Network Error");
 
-  assert.deepEqual(changeEmailToast("sent"), { title: "Email changed. Welcome email sent." });
-  assert.equal(changeEmailToast("failed").title, "Email changed. Welcome email could not be sent.");
-  assert.ok(changeEmailToast("failed").description);
+  assert.deepEqual(changeEmailToast({ changed: true }), { kind: "success", title: "Email changed." });
+  assert.deepEqual(changeEmailToast({ changed: false }), { kind: "info", title: "Nothing to change." });
+  // A backend from before ad form confirm answers `welcome`.
+  assert.deepEqual(changeEmailToast({ welcome: "sent" }), { kind: "success", title: "Email changed. Welcome email sent." });
+  assert.equal(changeEmailToast({ welcome: "failed" }).kind, "warning");
+  assert.equal(changeEmailToast({ welcome: "failed" }).title, "Email changed. Welcome email could not be sent.");
+  assert.ok(changeEmailToast({ welcome: "failed" }).description);
+});
+
+// ── Ad form confirm 5.1 (docs/ad-form-confirm locked 33, 34, 42) ───────────────
+
+const confirm = (over: Partial<AdLeadConfirm> = {}): AdLeadConfirm => ({
+  state: "waiting",
+  sharedAt: null,
+  confirmedAt: null,
+  confirmedVia: null,
+  emailChanged: false,
+  ...over,
+});
+
+test("Employer confirmed: not yet, by the link, by signing in, and the changed email", () => {
+  const at = "2026-12-29T09:30:00.000Z";
+  assert.equal(confirmLabel(confirm()), "Not yet");
+  assert.equal(confirmLabel(confirm({ sharedAt: at })), "Not yet");
+  assert.equal(confirmLabel(confirm({ state: "confirmed", confirmedAt: at, confirmedVia: "link" })), "Yes, by the link, 29 Dec");
+  assert.equal(confirmLabel(confirm({ state: "confirmed", confirmedAt: at, confirmedVia: "sign_in" })), "Yes, by signing in, 29 Dec");
+  assert.equal(
+    confirmLabel(confirm({ state: "confirmed", confirmedAt: at, confirmedVia: "link", emailChanged: true })),
+    "Yes, by the link, 29 Dec · email changed",
+  );
+  // The day is the one in India: 20:00 UTC is already the 30th there.
+  assert.equal(
+    confirmLabel(confirm({ state: "confirmed", confirmedAt: "2026-12-29T20:00:00.000Z", confirmedVia: "link" })),
+    "Yes, by the link, 30 Dec",
+  );
+  assert.equal(confirmLabel(confirm({ state: "confirmed" })), "Yes");
+  // Never waited, or an older backend: no field.
+  assert.equal(confirmLabel(null), null);
+  assert.equal(confirmLabel(undefined), null);
+});
+
+test("the job reads Waiting for the employer only while it waits", () => {
+  assert.equal(jobLabel({ jobWaiting: true }), "Waiting for the employer");
+  assert.equal(jobLabel({}), null);
+  assert.equal(jobLabel(null), null);
+  assert.equal(jobLabel(undefined), null);
+});
+
+test("the welcome email of a lead that waits, or waited, reads Not sent", () => {
+  assert.equal(welcomeLabel("skipped", false, true), "Not sent");
+  // The other reasons keep their words, and an email that went out is still said.
+  assert.equal(welcomeLabel("skipped", true, true), "Not sent (converted without an email)");
+  assert.equal(welcomeLabel("skipped", false, false), "Not sent (the employer already had an account)");
+  assert.equal(welcomeLabel("sent", false, true), "Sent");
+});
+
+test("Change sign-in email: not for a confirmed lead, and the dialog says nothing is emailed", () => {
+  const lead = { conversion: conv("converted"), account: { signedIn: false, leadMade: true } };
+  assert.equal(canChangeEmail({ ...lead, confirm: { state: "waiting" } }), true);
+  assert.equal(canChangeEmail({ ...lead, confirm: { state: "confirmed" } }), false);
+  assert.equal(canChangeEmail({ ...lead, confirm: null }), true);
+
+  assert.ok(changeEmailHelp({ state: "waiting" }).includes("Nothing is emailed: the recruiter shares the confirm link"));
+  // Converted before the job waited: there is no confirm link to speak of.
+  assert.equal(changeEmailHelp(null), "The employer has not signed in yet. Nothing is emailed to them.");
+  // An older backend still sends it.
+  assert.equal(
+    changeEmailHelp(undefined),
+    "The employer has not signed in yet. The welcome email will be sent again to the new address.",
+  );
+});
+
+test("Convert: a job that waits is not called live", () => {
+  assert.equal(jobsWaitForEmployer({ confirm: null }), true);
+  assert.equal(jobsWaitForEmployer({ confirm: confirm() }), true);
+  assert.equal(jobsWaitForEmployer({}), false);
+  assert.equal(jobsWaitForEmployer(undefined), false);
+
+  assert.equal(
+    convertSentence("Sample Traders", "new_employer", true),
+    "This creates an employer account, a company and a job for Sample Traders. The job goes live when the employer confirms their email.",
+  );
+  assert.equal(
+    convertSentence("Blue Kitchen", "existing_employer", true),
+    "Blue Kitchen is already on FitMyJob. This adds a job to their account. It is live at once, unless they still have to confirm their email.",
+  );
+  assert.equal(
+    convertManySentence(12, true),
+    "This creates an employer account, a company and a job for each of 12 leads. A job goes live when the employer confirms their email.",
+  );
+  assert.equal(
+    convertManySentence(1, true),
+    "This creates an employer account, a company and a job for 1 lead. A job goes live when the employer confirms their email.",
+  );
 });

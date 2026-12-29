@@ -9,6 +9,8 @@
 // key and gets no such section.
 // 4.3: a converted lead whose account was made from it and never signed in to gets a
 // Change sign-in email link.
+// Ad form confirm 5.1 (docs/ad-form-confirm locked 42): the job reads "Waiting for the
+// employer" until they confirm their email, and "Employer confirmed" says whether and how.
 import React from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,11 +43,14 @@ import {
   canRelease,
   canRemove,
   companyHref,
+  confirmLabel,
   conflictText,
   convertSentence,
   fieldErrors,
   isMoving,
   jobHref,
+  jobLabel,
+  jobsWaitForEmployer,
   leadApiError,
   leadOffer,
   reasonField,
@@ -162,6 +167,7 @@ const Conversion: React.FC<{ lead: AdLeadDetail }> = ({ lead }) => {
   // Reasons that belong to no field, and every reason when there is no form to sit beside.
   const loose = (conv?.reasons ?? []).filter((r) => !offer.canEdit || !reasonField(r));
   const converted = conv?.state === "converted";
+  const confirmed = confirmLabel(lead.confirm);
   const moving = isMoving(lead);
   const nothing = !offer.action && !offer.note && !offer.canEdit && !converted && loose.length === 0 && conv?.state !== "failed";
   if (nothing) return null;
@@ -237,13 +243,13 @@ const Conversion: React.FC<{ lead: AdLeadDetail }> = ({ lead }) => {
                 <Link className="text-primary hover:underline" to={jobHref(lead.job.id)}>
                   {lead.job.title}
                 </Link>
-                <span className="text-muted-foreground"> · {lead.job.status}</span>
+                <span className="text-muted-foreground"> · {jobLabel(conv) ?? lead.job.status}</span>
               </>
             ) : (
               "The employer already had this job open"
             )}
           </Field>
-          <Field label="Welcome email">{welcomeLabel(conv?.welcome, conv?.noEmail)}</Field>
+          <Field label="Welcome email">{welcomeLabel(conv?.welcome, conv?.noEmail, !!lead.confirm)}</Field>
           <Field label="Employer signed in">
             {lead.account ? (lead.account.signedIn ? "Yes" : "Not yet") : "Their own account, from before"}
             {canChangeEmail(lead) && (
@@ -259,6 +265,7 @@ const Conversion: React.FC<{ lead: AdLeadDetail }> = ({ lead }) => {
               </>
             )}
           </Field>
+          {confirmed && <Field label="Employer confirmed">{confirmed}</Field>}
           <Field label="Converted">{fmtDateTime(conv?.convertedAt ?? null)}</Field>
         </dl>
       )}
@@ -295,13 +302,14 @@ const Conversion: React.FC<{ lead: AdLeadDetail }> = ({ lead }) => {
         open={emailOpen}
         leadId={lead.id}
         currentEmail={lead.contact.email}
-        welcomeFailed={conv?.welcome === "failed"}
+        confirm={lead.confirm}
+        welcomeFailed={lead.confirm === undefined && conv?.welcome === "failed"}
         onClose={() => setEmailOpen(false)}
       />
       <ReasonDialog
         open={confirmOpen}
         title="Convert this lead?"
-        description={convertSentence(company, conv?.route)}
+        description={convertSentence(company, conv?.route, jobsWaitForEmployer(lead))}
         confirmLabel="Convert"
         hideReason
         onCancel={() => setConfirmOpen(false)}

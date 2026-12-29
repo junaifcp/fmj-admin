@@ -4,15 +4,19 @@
 // the drawer offers a lead, what an edit sends, and how an API error reads. Pure, so it
 // runs under `node --test` (relative imports with the .ts extension, no @ alias).
 import type {
+  AdLeadConfirm,
+  AdLeadConversion,
   AdLeadConvertMany,
   AdLeadDetail,
   AdLeadEdit,
+  AdLeadEmailChange,
   AdLeadGender,
   AdLeadItem,
   AdLeadListParams,
   ConversionReason,
 } from "../../../types/employerAdLeads.ts";
 import { PATHS, jobDetailPath } from "../../../routes/paths.ts";
+import { formatIst } from "../../../utils/ist.ts";
 import { reasonLabel } from "./employerLeadsFormat.ts";
 
 export const companyHref = (companyId: string) =>
@@ -333,22 +337,43 @@ export function conflictText(err: LeadApiError): string {
 
 // ── Convert ────────────────────────────────────────────────────────────────────
 
-/** The confirm sentence (step 3). An employer already on FitMyJob gets a job only (locked 33). */
+/**
+ * True when the server makes a converted lead's job wait for the employer (ad form confirm):
+ * it sends `confirm` on every lead, null included. An older one leaves the key out, and its
+ * jobs are live at once.
+ */
+export const jobsWaitForEmployer = (l: { confirm?: AdLeadConfirm | null } | undefined): boolean =>
+  l?.confirm !== undefined;
+
+const LIVE_AFTER_CONFIRM = "goes live when the employer confirms their email";
+
+/**
+ * The confirm sentence (step 3). An employer already on FitMyJob gets a job only (locked 33).
+ * `waits`: see `jobsWaitForEmployer`.
+ */
 export function convertSentence(
   company: string | null | undefined,
   route: "new_employer" | "existing_employer" | null | undefined,
+  waits = false,
 ): string {
   const name = company?.trim() || "this lead";
-  return route === "existing_employer"
-    ? `${name} is already on FitMyJob. This adds a live job to their account.`
+  if (route === "existing_employer") {
+    return waits
+      ? `${name} is already on FitMyJob. This adds a job to their account. It is live at once, unless they still have to confirm their email.`
+      : `${name} is already on FitMyJob. This adds a live job to their account.`;
+  }
+  return waits
+    ? `This creates an employer account, a company and a job for ${name}. The job ${LIVE_AFTER_CONFIRM}.`
     : `This creates an employer account, a company and a live job for ${name}.`;
 }
 
 /** The same sentence for many leads. */
-export const convertManySentence = (n: number): string =>
-  n === 1
-    ? "This creates an employer account, a company and a live job for 1 lead."
-    : `This creates an employer account, a company and a live job for each of ${n} leads.`;
+export function convertManySentence(n: number, waits = false): string {
+  const each = n === 1 ? "1 lead" : `each of ${n} leads`;
+  return waits
+    ? `This creates an employer account, a company and a job for ${each}. A job ${LIVE_AFTER_CONFIRM}.`
+    : `This creates an employer account, a company and a live job for ${each}.`;
+}
 
 /** `POST /convert` with `all`: the Ready tab with the table's filters. No paging keys. */
 export function convertAllBody(filters: AdLeadListParams): AdLeadConvertMany {
@@ -372,26 +397,67 @@ export function convertManyToast(r: { queued: number; skipped: number }): { titl
   return { title, description };
 }
 
-/** The welcome email's result on a converted lead. */
-export function welcomeLabel(w: "sent" | "failed" | "skipped" | null | undefined, noEmail = false): string {
+/**
+ * The welcome email's result on a converted lead. `waited`: the lead waits, or waited, for its
+ * employer to confirm. Such a conversion sends no email (docs/ad-form-confirm locked 12).
+ */
+export function welcomeLabel(
+  w: "sent" | "failed" | "skipped" | null | undefined,
+  noEmail = false,
+  waited = false,
+): string {
   if (w === "sent") return "Sent";
   if (w === "failed") return "Could not be sent";
   // Locked 54: an old lead converted without telling the employer.
   if (w === "skipped" && noEmail) return "Not sent (converted without an email)";
+  if (w === "skipped" && waited) return "Not sent";
   if (w === "skipped") return "Not sent (the employer already had an account)";
   return "—";
 }
+
+// ── The employer's confirmation (docs/ad-form-confirm 5.1, locked 42) ───────────
+
+/** "Employer confirmed" on a converted lead; null (no field) for a lead that never waited. */
+export function confirmLabel(c: AdLeadConfirm | null | undefined): string | null {
+  if (!c) return null;
+  if (c.state !== "confirmed") return "Not yet";
+  const how = c.confirmedVia === "link" ? ", by the link" : c.confirmedVia === "sign_in" ? ", by signing in" : "";
+  const when = c.confirmedAt ? `, ${formatIst(c.confirmedAt, { day: "numeric", month: "short" })}` : "";
+  return `Yes${how}${when}${c.emailChanged ? " · email changed" : ""}`;
+}
+
+/** In place of the job's own status while it waits; null = show the status. */
+export const jobLabel = (c: Pick<AdLeadConversion, "jobWaiting"> | null | undefined): string | null =>
+  c?.jobWaiting ? "Waiting for the employer" : null;
 
 // ── Change sign-in email (4.3, locked 46) ──────────────────────────────────────
 
 type EmailLead = {
   conversion?: { state: string } | null;
   account?: { signedIn: boolean; leadMade: boolean } | null;
+  confirm?: { state: string } | null;
 };
 
-/** The link shows only for a converted lead whose account was made from it and never signed in to. */
+/**
+ * The link shows only for a converted lead whose account was made from it, never signed in to
+ * and not confirmed (docs/ad-form-confirm locked 34).
+ */
 export const canChangeEmail = (l: EmailLead): boolean =>
-  l.conversion?.state === "converted" && !!l.account && l.account.leadMade && !l.account.signedIn;
+  l.conversion?.state === "converted" &&
+  !!l.account &&
+  l.account.leadMade &&
+  !l.account.signedIn &&
+  l.confirm?.state !== "confirmed";
+
+/** The dialog's help text. An older backend still sends the welcome email again. */
+export function changeEmailHelp(confirm: { state: string } | null | undefined): string {
+  if (confirm === undefined) {
+    return "The employer has not signed in yet. The welcome email will be sent again to the new address.";
+  }
+  return confirm
+    ? "The employer has not confirmed their email yet. Nothing is emailed: the recruiter shares the confirm link with them."
+    : "The employer has not signed in yet. Nothing is emailed to them.";
+}
 
 /** Checked before the call; the server checks again. Null when the address is fine. */
 export function emailProblem(text: string): string | null {
@@ -407,12 +473,21 @@ export function changeEmailError(err: LeadApiError): string {
   return err.message;
 }
 
-/** The toast after Change email (step 9). */
-export function changeEmailToast(welcome: "sent" | "failed"): { title: string; description?: string } {
-  return welcome === "sent"
-    ? { title: "Email changed. Welcome email sent." }
-    : {
-        title: "Email changed. Welcome email could not be sent.",
-        description: "Press Change sign-in email again with the same address to send it.",
-      };
+/** The toast after Change email. `welcome` comes only from an older backend (4.3, step 9). */
+export function changeEmailToast(r: AdLeadEmailChange): {
+  kind: "success" | "info" | "warning";
+  title: string;
+  description?: string;
+} {
+  if (r.welcome === "sent") return { kind: "success", title: "Email changed. Welcome email sent." };
+  if (r.welcome === "failed") {
+    return {
+      kind: "warning",
+      title: "Email changed. Welcome email could not be sent.",
+      description: "Press Change sign-in email again with the same address to send it.",
+    };
+  }
+  return r.changed === false
+    ? { kind: "info", title: "Nothing to change." }
+    : { kind: "success", title: "Email changed." };
 }

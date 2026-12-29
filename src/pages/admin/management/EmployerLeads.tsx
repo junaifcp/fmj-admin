@@ -56,6 +56,7 @@ import {
   convertManySentence,
   convertManyToast,
   isMoving,
+  jobsWaitForEmployer,
   leadApiError,
 } from "@/components/admin/employerLeads/leadActions";
 
@@ -577,7 +578,7 @@ const EmployerLeads: React.FC = () => {
             ? `Convert all ${askCount} ready ${askCount === 1 ? "lead" : "leads"}?`
             : `Convert ${askCount} selected ${askCount === 1 ? "lead" : "leads"}?`
         }
-        description={`${convertManySentence(askCount)} A lead whose employer is already on FitMyJob gets a job on their account instead.`}
+        description={`${convertManySentence(askCount, jobsWaitForEmployer(rows[0]))} A lead whose employer is already on FitMyJob gets a job on their account instead.`}
         confirmLabel="Convert"
         hideReason
         onCancel={() => setConvertAsk(null)}
