@@ -22,8 +22,8 @@ const AdminAtsResults = lazyWithReload(() => import("@/pages/admin/AtsResults"))
 const CandidatesDashboard = lazyWithReload(
   () => import("@/pages/admin/candidates/CandidatesDashboard")
 );
-const FitMySkillDataPage = lazyWithReload(
-  () => import("@/pages/admin/candidates/FitMySkillDataPage")
+const FitMySkillDataTabs = lazyWithReload(
+  () => import("@/pages/admin/candidates/FitMySkillDataTabs")
 );
 const VerificationPage = lazyWithReload(
   () => import("@/pages/admin/candidates/VerificationPage")
@@ -141,7 +141,7 @@ export const adminLayoutRoutes: RouteConfig = {
     },
     {
       path: "candidates/fitmyskill-data",
-      element: FitMySkillDataPage,
+      element: FitMySkillDataTabs,
     },
     {
       path: "candidates/verification",
