@@ -23,6 +23,8 @@ const STEP_TONES: Readonly<Record<string, LeadTone>> = {
   not_interested: "gray",
   plan_not_interested: "gray",
   converted: "green",
+  // Locked 107 (owner 2027-01-01): No response after a plan.
+  no_response_closed: "gray",
   unpaid_closed: "gray",
   spam: "gray",
   job_seeker: "gray",
