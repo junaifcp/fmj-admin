@@ -1,7 +1,7 @@
 // src/components/admin/conversion/PlanChip.tsx
 // Admin Matching & conversion 3.3: a row's plan (locked 4, 5). The plan name; a small
 // "Paid" tick under it when the plan comes from a payment (source `paid`), with the amount
-// and the day; a gray "Refund · closed" chip when the company's lead is closed as Refund (locked 3).
+// and the day; a gray "Refund · lost" chip when the company's lead is closed as Refund (locked 3).
 import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -28,7 +28,7 @@ export function PlanChip({ row }: { row: Pick<ConversionJobRow, "plan" | "paid" 
       )}
       {isRefundRow(row) && (
         <Badge variant="secondary" className="whitespace-nowrap px-1.5 py-0 text-[11px] font-medium text-muted-foreground">
-          Refund · closed
+          Refund · lost
         </Badge>
       )}
     </div>

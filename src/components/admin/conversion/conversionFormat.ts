@@ -121,7 +121,7 @@ export function filterChips(
   if (s.refund !== d.refund) {
     chips.push({
       key: "refund",
-      label: s.refund === "refund" ? "Refund · closed" : "Not refund",
+      label: s.refund === "refund" ? "Refund · lost" : "Not refund",
       remove: { refund: d.refund },
       panel: true,
     });

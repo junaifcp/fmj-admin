@@ -16,12 +16,15 @@ test("lead chip: label from the server, tone by step, stage words", () => {
     tone: "green",
     stage: "Open",
   });
-  assert.deepEqual(leadChip({ stage: "closed", step: "placed_closed", stepLabel: "Placed · closed" }), {
-    label: "Placed · closed",
+  assert.deepEqual(leadChip({ stage: "closed", step: "placed_closed", stepLabel: "Placed" }), {
+    label: "Placed",
     tone: "green",
-    stage: "Closed",
+    stage: null,
   });
-  assert.equal(leadChip({ stage: "closed", step: "refund_closed", stepLabel: "Refund · closed" })?.tone, "gray");
+  // Locked 111: a lost lead says Lost; Placed and Future lead say neither Open nor Lost.
+  assert.equal(leadChip({ stage: "closed", step: "future_lead", stepLabel: "Future lead" })?.stage, null);
+  assert.equal(leadChip({ stage: "closed", step: "spam", stepLabel: "Spam" })?.stage, "Lost");
+  assert.equal(leadChip({ stage: "closed", step: "refund_closed", stepLabel: "Refund · lost" })?.tone, "gray");
   assert.equal(leadChip({ stage: "open", step: "link_sent", stepLabel: "Invoice sent" })?.tone, "orange");
   assert.equal(leadChip({ stage: "open", step: "follow_up", stepLabel: "Follow up" })?.tone, "amber");
   assert.equal(leadChip({ stage: "open", step: "contacted_follow_up", stepLabel: "Follow up · contacted" })?.tone, "amber");

@@ -144,7 +144,7 @@ const JobSeekerHandovers: React.FC = () => {
       <div>
         <h1 className="text-3xl font-sans font-extrabold tracking-tight">Job seeker hand-overs</h1>
         <p className="text-muted-foreground mt-1">
-          Leads a recruiter closed because the contact is looking for a job, not hiring
+          Leads a recruiter marked as Job seeker because the contact is looking for a job, not hiring
         </p>
       </div>
 

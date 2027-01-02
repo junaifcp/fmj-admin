@@ -45,20 +45,24 @@ export const LEAD_TONE_CLASSES: Readonly<Record<LeadTone, string>> = {
 export interface LeadChip {
   label: string;
   tone: LeadTone;
-  /** "Open" or "Closed". */
-  stage: string;
+  /** "Open" or "Lost"; null on Placed and Future lead, which are neither (CRM locked 111). */
+  stage: "Open" | "Lost" | null;
 }
+
+/** Closed in the data, but never called lost: Placed is a good result, a Future lead reopens. */
+const NOT_LOST: readonly string[] = ["placed_closed", "future_lead"];
 
 /** The Lead column chip; null when the company has no live lead. */
 export function leadChip(
   lead: { stage: string; step: string; stepLabel?: string | null } | null | undefined,
 ): LeadChip | null {
   if (!lead) return null;
+  // Locked 91: Converted is open; leads converted before the migration still say closed.
+  const open = lead.stage !== "closed" || lead.step === "converted";
   return {
     label: lead.stepLabel?.trim() || lead.step,
     tone: STEP_TONES[lead.step] ?? "gray",
-    // Locked 91: Converted is open; leads converted before the migration still say closed.
-    stage: lead.stage === "closed" && lead.step !== "converted" ? "Closed" : "Open",
+    stage: open ? "Open" : NOT_LOST.includes(lead.step) ? null : "Lost",
   };
 }
 

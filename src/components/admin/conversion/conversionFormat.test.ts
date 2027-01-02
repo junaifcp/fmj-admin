@@ -79,7 +79,7 @@ test("one chip per filter that is not at its default", () => {
       "Titles: Sales Executive +2",
       "Posted: 1 Dec – 14 Dec 2026",
       "Status: Active, Paused",
-      "Refund · closed",
+      "Refund · lost",
       "Posted by employers",
       "Recruiter: Test Recruiter 1",
       "Only with matches",
@@ -234,7 +234,7 @@ test("company location, paid mark and refund chip", () => {
   assert.equal(paidTooltip({ ...ROW, paid: null, plan: { ...ROW.plan, since: null } }), "Paid");
   assert.equal(paidTooltip({ ...ROW, plan: { ...ROW.plan, source: "invoice" } }), null);
   assert.equal(isRefundRow(ROW), false);
-  assert.equal(isRefundRow({ leadStep: { key: "refund_closed", label: "Refund · closed" } }), true);
+  assert.equal(isRefundRow({ leadStep: { key: "refund_closed", label: "Refund · lost" } }), true);
   assert.equal(isRefundRow({ leadStep: { key: "plan_presented", label: "Plan presented" } }), false);
 });
 
