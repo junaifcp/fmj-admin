@@ -26,7 +26,7 @@ import {
 const STATUS_OPTIONS = CONVERSION_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }));
 const REFUND_OPTIONS: { value: RefundFilter; label: string }[] = [
   { value: "any", label: "Any" },
-  { value: "refund", label: "Refund · closed" },
+  { value: "refund", label: "Refund · lost" },
   { value: "not_refund", label: "Not refund" },
 ];
 const POSTED_BY_OPTIONS: { value: PostedByFilter | "any"; label: string }[] = [
@@ -154,7 +154,7 @@ export function ConversionFilterPanel({
           />
         </Section>
 
-        <Section legend="Refund" help="The company's CRM lead is closed as Refund.">
+        <Section legend="Refund" help="The company's CRM lead was lost as Refund.">
           <Radios
             idPrefix={`${idPrefix}-refund`}
             name="Refund"

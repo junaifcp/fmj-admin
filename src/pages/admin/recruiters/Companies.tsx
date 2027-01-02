@@ -147,7 +147,7 @@ const LeadCell: React.FC<{ lead?: CompanyListRow["lead"] }> = ({ lead }) => {
       <Badge variant="outline" className={`whitespace-nowrap font-medium ${LEAD_TONE_CLASSES[chip.tone]}`}>
         {chip.label}
       </Badge>
-      <div className="text-xs text-muted-foreground">{chip.stage}</div>
+      {chip.stage && <div className="text-xs text-muted-foreground">{chip.stage}</div>}
     </div>
   );
 };
